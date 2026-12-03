@@ -7743,14 +7743,25 @@
       const upper = text.toUpperCase();
 
       if (window.knownBrandsMap && window.knownBrandsMap.size > 0) {
+        // Pass 1: Exact prefix match at start of product name (highest accuracy)
         for (const [bUpper, bInfo] of window.knownBrandsMap.entries()) {
-          if (bUpper.length >= 3 && (upper.startsWith(bUpper) || upper.includes(' ' + bUpper + ' ') || upper.startsWith(bUpper + ' '))) {
+          if (bUpper.length >= 3 && (upper === bUpper || upper.startsWith(bUpper + ' '))) {
             return {
               Brand: bInfo.Brand,
               Category: bInfo.categoryC || bInfo.categoryD || "Uploaded Items",
               CategoryA: bInfo.categoryA || "HEALTH & WELLNESS",
-              Manufacture: bInfo.Manufacture || "",
-              image_url: bInfo.image_url || ""
+              Manufacture: bInfo.Manufacture || ""
+            };
+          }
+        }
+        // Pass 2: Whole-word match inside description (min length 4 to avoid generic words like SHOT/ONE)
+        for (const [bUpper, bInfo] of window.knownBrandsMap.entries()) {
+          if (bUpper.length >= 4 && upper.includes(' ' + bUpper + ' ')) {
+            return {
+              Brand: bInfo.Brand,
+              Category: bInfo.categoryC || bInfo.categoryD || "Uploaded Items",
+              CategoryA: bInfo.categoryA || "HEALTH & WELLNESS",
+              Manufacture: bInfo.Manufacture || ""
             };
           }
         }
@@ -7982,13 +7993,31 @@
       const coreEN = allEnTokens[0] || (normBrand || '');
       const coreAR = allArTokens[0] || '';
       const queries = [];
-      if (coreEN && coreEN.length >= 2) queries.push(coreEN);
-      if (coreAR && coreAR.length >= 2) queries.push(coreAR);
-      if (allEnTokens.length >= 2) queries.push(allEnTokens.slice(0, 2).join(' '));
-      if (allArTokens.length >= 2) queries.push(allArTokens.slice(0, 2).join(' '));
-      if (brand && brand.toLowerCase() !== coreEN) queries.push(brand);
 
-      const targetTokens = new Set([...arWords, ...enWords, ...(normBrand ? normBrand.split(' ') : [])]);
+      // Prioritize multi-word & joined brand/product queries first (e.g. "one shot" -> "oneshot", "onshot")
+      if (allEnTokens.length >= 2) {
+        const twoWord = allEnTokens.slice(0, 2).join(' ');
+        const joined = allEnTokens.slice(0, 2).join('');
+        queries.push(twoWord);
+        queries.push(joined);
+        if (twoWord === 'one shot') queries.push('onshot');
+      }
+      if (allArTokens.length >= 2) queries.push(allArTokens.slice(0, 2).join(' '));
+      if (coreEN && coreEN.length >= 3 && !['one', 'new', 'pro', 'for', 'the'].includes(coreEN)) queries.push(coreEN);
+      if (coreAR && coreAR.length >= 2) queries.push(coreAR);
+      if (brand && brand.toLowerCase() !== coreEN && brand.toUpperCase() !== 'SHOT') queries.push(brand);
+
+      // Map common English words (flavors/variants) to Arabic equivalents for accurate Se7en scoring
+      const enToArHints = {
+        lime: 'ليمون', lemon: 'ليمون', rumman: 'رمان', pomegranate: 'رمان',
+        passion: 'باشن', peach: 'خوخ', hibiscus: 'كركديه', grapefruit: 'جريب',
+        berry: 'توت', berries: 'توت', strawberry: 'فراولة', orange: 'برتقال',
+        mango: 'مانجو', mint: 'نعناع', variety: 'متنوع', hydrate: 'هيدرايت'
+      };
+      const extraArHints = [];
+      enWords.forEach(w => { if (enToArHints[w]) extraArHints.push(enToArHints[w]); });
+
+      const targetTokens = new Set([...arWords, ...enWords, ...extraArHints, ...(normBrand ? normBrand.split(' ') : [])]);
       const seenQueries = new Set();
 
       for (const q of queries) {
@@ -8004,7 +8033,7 @@
           const candTitle = normalizeSearchTextSe7en(r.title || r.name || '');
           const candBrand = normalizeSearchTextSe7en(r.brand || '');
           if (coreEN && coreEN.length >= 3) {
-            const enMatch = candTitle.includes(coreEN) || candBrand.includes(coreEN);
+            const enMatch = candTitle.includes(coreEN) || candBrand.includes(coreEN) || candTitle.includes('oneshot') || candBrand.includes('oneshot') || candTitle.includes('ون شوت') || candBrand.includes('ون شوت');
             const arMatch = coreAR && (candTitle.includes(coreAR) || candBrand.includes(coreAR));
             if (!enMatch && !arMatch) return false;
           }
@@ -8017,9 +8046,10 @@
           const candBrand = normalizeSearchTextSe7en(cand.brand || '');
           const candTokens = new Set([...candTitle.split(' '), ...candBrand.split(' ')]);
           let score = 0;
-          if (normBrand && (candTitle.includes(normBrand) || candBrand.includes(normBrand))) score += 35;
+          if (normBrand && normBrand !== 'shot' && (candTitle.includes(normBrand) || candBrand.includes(normBrand))) score += 35;
+          if (candBrand.includes('oneshot') || candTitle.includes('ون شوت')) score += 40;
           for (const tok of targetTokens) {
-            if (!stopWords.has(tok) && candTokens.has(tok)) score += /^\d+$/.test(tok) ? 15 : 25;
+            if (!stopWords.has(tok) && (candTokens.has(tok) || candTitle.includes(tok))) score += /^\d+$/.test(tok) ? 15 : 25;
           }
           if (candTitle.includes(normalizeSearchTextSe7en(qClean))) score += 30;
           return { score, cand };
@@ -8127,8 +8157,8 @@
         }
       } catch (se7Err) {}
 
-      // 4. Fallback: Sibling product image from master DB
-      const siblingImg = formatProductImageUrl(findSiblingBrandImage(brandName, cleanCode));
+      // 4. Fallback: Sibling product image from master DB (only for long specific brand names)
+      const siblingImg = (brandName && brandName.trim().length >= 5) ? formatProductImageUrl(findSiblingBrandImage(brandName, cleanCode)) : null;
       if (siblingImg) {
         window.repairedImages[cleanCode] = siblingImg;
         persistRepairedImagesCache();
@@ -9208,7 +9238,7 @@
                     "Unit Price": parseFloat(item["Unit Price"] || item.unit_price || item.price || 0) || 0,
                     Barcode: item.Barcode || item.barcode || code,
                     GTIN: Array.isArray(item.GTIN) ? item.GTIN : (item.GTIN ? [item.GTIN] : [code]),
-                    image_url: item.image_url || item.Image || item.itemurl || inferred.image_url || `https://cdn.aldawaa.com/media/catalog/product/${code[0]}/${code[1]}/${code}.jpg`
+                    image_url: item.image_url || item.Image || item.itemurl || `https://cdn.aldawaa.com/media/catalog/product/${code[0]}/${code[1]}/${code}.jpg`
                   });
                 }
               }
@@ -9454,7 +9484,7 @@
               "Unit Price": rawPrice,
               Barcode: rawGtin || rawCode,
               GTIN: rawGtin ? [rawGtin] : [rawCode],
-              image_url: inferred.image_url || `https://cdn.aldawaa.com/media/catalog/product/${rawCode[0]}/${rawCode[1]}/${rawCode}.jpg`
+              image_url: `https://cdn.aldawaa.com/media/catalog/product/${rawCode[0]}/${rawCode[1]}/${rawCode}.jpg`
             };
 
             window.uploadedProductsMap.set(rawCode, uploadedItem);
@@ -9710,7 +9740,15 @@
         window.uploadedProductsMap = window.uploadedProductsMap || new Map();
         for (const k in parsed) {
           if (parsed[k] && !window.uploadedProductsMap.has(k)) {
-            window.uploadedProductsMap.set(k, parsed[k]);
+            const item = parsed[k];
+            // Fix any old wrongly-inferred SHOT/Always image from before
+            if (item.Brand === 'SHOT' && String(item["Item Description"] || '').toUpperCase().startsWith('ONE SHOT')) {
+              item.Brand = 'ONE SHOT';
+              item["Category Level C"] = 'HYDRATION';
+              item["Category Level D"] = 'HYDRATION';
+              item.image_url = `https://cdn.aldawaa.com/media/catalog/product/${k[0]}/${k[1]}/${k}.jpg`;
+            }
+            window.uploadedProductsMap.set(k, item);
           }
         }
       } catch (e) {}
