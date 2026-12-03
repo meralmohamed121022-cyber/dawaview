@@ -6397,6 +6397,94 @@
       box-shadow: 0 2px 10px rgba(2, 132, 199, 0.4);
       margin: 0 4px;
     }
+
+    /* 🎨 Visual Distinction for Each Tier Card & Input Tab */
+    .tier-diamond {
+      border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.12), rgba(15, 23, 42, 0.85)) !important;
+    }
+    .tier-gold {
+      border: 1.5px solid rgba(251, 191, 36, 0.45) !important;
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.85)) !important;
+    }
+    .tier-silver {
+      border: 1.5px solid rgba(203, 213, 225, 0.45) !important;
+      background: linear-gradient(145deg, rgba(148, 163, 184, 0.12), rgba(15, 23, 42, 0.85)) !important;
+    }
+    .tier-out {
+      border: 1.5px solid rgba(248, 113, 113, 0.45) !important;
+      background: linear-gradient(145deg, rgba(239, 68, 68, 0.12), rgba(15, 23, 42, 0.85)) !important;
+    }
+
+    /* Compact 3-Column Input Tabs with Distinct Colors */
+    .input-tabs-header {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 10px !important;
+      margin-top: 14px !important;
+      margin-bottom: 12px !important;
+    }
+    .input-tabs-header .tab-btn {
+      justify-content: center !important;
+      text-align: center !important;
+      padding: 10px 8px !important;
+      border-radius: 12px !important;
+      font-size: 8.5pt !important;
+      font-weight: 800 !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+      background: rgba(15, 23, 42, 0.65) !important;
+    }
+    #tabBtnFile.active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.4)) !important;
+      border-color: #34d399 !important;
+      color: #ecfdf5 !important;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3) !important;
+    }
+    #tabBtnManual.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.4)) !important;
+      border-color: #fbbf24 !important;
+      color: #fffbeb !important;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3) !important;
+    }
+    #tabBtnAll.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(2, 132, 199, 0.4)) !important;
+      border-color: #38bdf8 !important;
+      color: #f0f9ff !important;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.3) !important;
+    }
+
+    /* Uploaded vs Master Switcher Buttons right under Tiers */
+    .btn-tier-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-family: var(--font-ar), system-ui;
+      font-size: 8.5pt;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      transition: all 0.2s ease;
+    }
+    .btn-tier-mode-switch:hover {
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .btn-tier-mode-switch.active {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border-color: #fdba74;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+    }
+    @media (max-width: 600px) {
+      .input-tabs-header {
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+      }
+    }
   </style>
 </head>
 
@@ -6538,9 +6626,21 @@
             </div>
           </div>
 
-        <div class="tier-active-status-bar" id="tierActiveStatusBar">
-          <span class="status-dot"></span>
-          <span id="tierStatusText">Active Tier: <strong>ALL ACTIVITIES (Sequential Display & Print)</strong></span>
+        <div class="tier-active-status-bar" id="tierActiveStatusBar" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="status-dot"></span>
+            <span id="tierStatusText">Active Tier: <strong>ALL ACTIVITIES (Sequential Display & Print)</strong></span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnTierShowUploaded" class="btn-tier-mode-switch" onclick="setSourceMode('uploaded'); document.getElementById('magazineDisplayArea')?.scrollIntoView({ behavior: 'smooth', block: 'start' });" title="عرض الأكواد المرفوعة من الملفات فقط">
+              <span>📂</span>
+              <span>عرض أكواد الملفات (<strong id="tierUploadedCountBadge">0</strong>)</span>
+            </button>
+            <button type="button" id="btnTierShowMaster" class="btn-tier-mode-switch active" onclick="setSourceMode('all')" title="عرض قاعدة بيانات الماستر">
+              <span>🌐</span>
+              <span>عرض الماستر</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -9423,6 +9523,8 @@
       savePlanogramTierStore();
 
       // Update header badge counts immediately
+      const tierUplBadge = document.getElementById('tierUploadedCountBadge');
+      if (tierUplBadge) tierUplBadge.textContent = window.accumulatedProductCodes.size.toLocaleString();
       let totalAllCodes = 0;
       for (const k of Object.keys(window.tierCodesStore)) {
         if (k !== 'ALL' && k !== 'NONE') {
@@ -9490,6 +9592,17 @@
         ? `🎯 Active Tier: ${window.selectedActivityTier}`
         : '🌐 Showing All Activity Tiers in Planogram Order'
       );
+    }
+
+    function updateMagazineTierBanner() {
+      const uploadedBadge = document.getElementById('tierUploadedCountBadge');
+      if (uploadedBadge && window.accumulatedProductCodes) {
+        uploadedBadge.textContent = window.accumulatedProductCodes.size.toLocaleString();
+      }
+      const modeUploadBtn = document.getElementById('btnTierShowUploaded');
+      const modeMasterBtn = document.getElementById('btnTierShowMaster');
+      if (modeUploadBtn) modeUploadBtn.classList.toggle('active', window.displayMode === 'uploaded');
+      if (modeMasterBtn) modeMasterBtn.classList.toggle('active', window.displayMode !== 'uploaded');
     }
 
     function updateTierSelectorUI() {
