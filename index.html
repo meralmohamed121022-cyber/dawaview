@@ -1614,34 +1614,38 @@
       text-decoration: underline;
     }
 
-    /* Floating Toast Notification */
+    /* Floating Toast Notification (Bottom-Center High Visibility) */
     .global-app-toast {
       position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: #0f172a;
+      bottom: 16px;
+      left: 50%;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      border: 1.5px solid #0284c7;
-      padding: 10px 18px;
-      border-radius: 12px;
+      border: 2px solid #38bdf8;
+      padding: 12px 22px;
+      border-radius: 14px;
       font-family: var(--font-ar), system-ui;
-      font-size: 9pt;
-      font-weight: 700;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 15px rgba(2, 132, 199, 0.3);
+      font-size: 10.5pt;
+      font-weight: 800;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 20px rgba(56, 189, 248, 0.4);
       z-index: 99999999;
       opacity: 0;
-      transform: translateY(20px);
+      transform: translate(-50%, 28px);
       pointer-events: none;
       transition: opacity 0.25s ease, transform 0.25s ease;
       direction: rtl;
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      max-width: 92vw;
+      width: max-content;
     }
 
     .global-app-toast.show {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate(-50%, 0);
       pointer-events: auto;
     }
 
@@ -6323,6 +6327,76 @@
       transform: translateY(-1px) !important;
     }
 
+
+    /* 🔄 Update Master Button */
+    .btn-update-master {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-family: var(--font-ar), system-ui;
+      font-size: 8.5pt;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .btn-update-master:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.5);
+    }
+    .btn-update-master.updating {
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    /* 🎯 Ultra-Clear Active Tier Highlighting (New vs Upgrade vs Downgrade) */
+    .tier-card.active-parent-card .tier-card-header {
+      outline: 2.5px solid #38bdf8 !important;
+      outline-offset: 1px;
+      transform: translateY(-2px);
+    }
+    .tier-gold.active-parent-card .tier-card-header { outline-color: #fbbf24 !important; }
+    .tier-silver.active-parent-card .tier-card-header { outline-color: #e2e8f0 !important; }
+    .tier-out.active-parent-card .tier-card-header { outline-color: #f87171 !important; }
+
+    .btn-tier-action.active {
+      outline: 2px solid #ffffff !important;
+      outline-offset: 1px;
+      font-weight: 900 !important;
+      transform: scale(1.03);
+      position: relative;
+    }
+    .btn-tier-action.active::before {
+      content: '✓ ';
+      font-weight: 900;
+    }
+    .tier-active-status-bar {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.95)) !important;
+      border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+      padding: 10px 14px !important;
+      border-radius: 12px !important;
+      margin-top: 10px !important;
+    }
+    .active-tier-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 9.5pt;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border: 1px solid rgba(186, 230, 253, 0.5);
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.4);
+      margin: 0 4px;
+    }
   </style>
 </head>
 
@@ -6343,6 +6417,10 @@
     
 
     <div class="stats-info-box">
+      <button type="button" class="btn-update-master" id="btnUpdateMasterHdr" onclick="forceUpdateMasterDatabase()" title="Pull latest Master DB updates from GitHub">
+        <span>🔄</span>
+        <span>تحديث الماستر</span>
+      </button>
       <div class="stat-badge">
         <span class="val" id="totalDbBadge">0</span>
         <span class="lbl">Master DB</span>
@@ -6504,6 +6582,9 @@
           <div class="progress-fill" id="dbProgressFill"></div>
         </div>
         <span id="dbPercentLabel">0%</span>
+        <button type="button" class="btn-update-master" id="btnUpdateMasterBar" onclick="forceUpdateMasterDatabase()" style="padding: 4px 10px; font-size: 7.5pt;">
+          🔄 Update Master
+        </button>
       </div>
     </div>
   </section>
@@ -7364,7 +7445,35 @@
     // ============================================================
     // 3️⃣ DATABASE INITIALIZATION & MULTI-GTIN INDEXING
     // ============================================================
-    async function initMasterDatabase() {
+    async function forceUpdateMasterDatabase() {
+      const b1 = document.getElementById('btnUpdateMasterHdr');
+      const b2 = document.getElementById('btnUpdateMasterBar');
+      [b1, b2].forEach(b => { if (b) b.classList.add('updating'); });
+      showToast('🔄 جاري سحب أحدث بيانات الماستر من السيرفر...', 8000);
+      try {
+        await initMasterDatabase(true);
+        // Re-resolve any already loaded/uploaded codes against updated master DB
+        if (window.accumulatedProductCodes && window.accumulatedProductCodes.size > 0) {
+          window.accumulatedProductCodes.forEach(c => {
+            const rec = resolveProductRecord(c);
+            if (rec) {
+              if (window.productTierMap && window.productTierMap.has(c)) {
+                rec.activityTier = window.productTierMap.get(c);
+              }
+              window.uploadedProductsMap.set(c, rec);
+            }
+          });
+          refreshCatalogDisplay(true);
+        }
+        showToast(`✅ تم تحديث الماستر بنجاح! إجمالي الأصناف: ${window.masterProductsDB.length.toLocaleString()}`, 4500);
+      } catch (e) {
+        showToast('⚠️ تعذر تحديث الماستر: ' + e.message, 4500);
+      } finally {
+        [b1, b2].forEach(b => { if (b) b.classList.remove('updating'); });
+      }
+    }
+
+    async function initMasterDatabase(forceRefresh = false) {
       const statusLabel = document.getElementById('dbStatusLabel');
       const progressFill = document.getElementById('dbProgressFill');
       const percentLabel = document.getElementById('dbPercentLabel');
@@ -7378,7 +7487,8 @@
       try {
         updateProgress(15, "Loading Master Database Part 1/3...");
         const fetchPart = async (url) => {
-          const res = await fetch(url);
+          const fetchUrl = forceRefresh ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : url;
+          const res = await fetch(fetchUrl, forceRefresh ? { cache: 'no-store' } : {});
           if (!res.ok) throw new Error("HTTP " + res.status);
           const raw = await res.text();
           const b1 = raw.indexOf('[');
@@ -8646,7 +8756,70 @@
         if (fileName.endsWith('.pdf')) {
           extractedCodes = await extractCodesFromPDF(file);
         } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.csv')) {
-          extractedCodes = await extractCodesFromExcel(file);
+          const excelResult = await extractCodesFromExcel(file);
+          if (excelResult && excelResult.isMultiSheetRouted) {
+            let totalImported = 0;
+            const routedSummary = [];
+            let lastMatchedTier = null;
+
+            excelResult.buckets.forEach(bucket => {
+              const bCodes = Array.from(new Set(bucket.codes.map(c => String(c).trim()).filter(c => /^\d{4,8}$/.test(c))));
+              if (!bCodes.length) return;
+              const tKey = bucket.tierKey || (window.selectedActivityTier && window.selectedActivityTier !== 'ALL' && window.selectedActivityTier !== 'NONE' ? window.selectedActivityTier : 'GOLD');
+              if (!window.tierDataStore[tKey]) window.tierDataStore[tKey] = { text: '', codes: [] };
+              const curText = window.tierDataStore[tKey].text || '';
+              const curArr = curText ? curText.trim().split(/\s+/) : [];
+              const mergedArr = Array.from(new Set([...curArr, ...bCodes]));
+              window.tierDataStore[tKey].text = mergedArr.join('\n');
+              window.tierDataStore[tKey].codes = mergedArr;
+
+              bCodes.forEach(c => {
+                window.accumulatedProductCodes.add(c);
+                window.productTierMap.set(c, tKey);
+                const rec = resolveProductRecord(c);
+                if (rec) {
+                  rec.activityTier = tKey;
+                  window.uploadedProductsMap.set(c, rec);
+                }
+              });
+
+              totalImported += bCodes.length;
+              routedSummary.push(`${bucket.sheetName} (${bCodes.length})`);
+              lastMatchedTier = tKey;
+            });
+
+            if (totalImported === 0) {
+              showToast("⚠️ لم يتم العثور على أكواد صالحة داخل شيتات الإكسيل.", 3500);
+              return;
+            }
+
+            if (excelResult.buckets.length > 1) {
+              window.selectedActivityTier = 'ALL';
+            } else if (lastMatchedTier) {
+              window.selectedActivityTier = lastMatchedTier;
+            }
+
+            syncAllTierCodesFromStore();
+            savePlanogramTierStore();
+            updateTierSelectorUI();
+            updateMagazineTierBanner();
+
+            const textarea = document.getElementById('manualCodesTextarea');
+            if (textarea && window.selectedActivityTier !== 'ALL' && window.tierDataStore[window.selectedActivityTier]) {
+              textarea.value = window.tierDataStore[window.selectedActivityTier].text || '';
+            }
+
+            window.displayMode = 'uploaded';
+            const btnM = document.getElementById('btnModeMaster');
+            const btnU = document.getElementById('btnModeUploaded');
+            if (btnM) btnM.classList.remove('active');
+            if (btnU) btnU.classList.add('active');
+
+            refreshCatalogDisplay(true);
+            showToast(`✅ تم التعرف على ${excelResult.buckets.length} شيت وإضافة ${totalImported} كود أوتوماتيك في أماكنها!`, 5500);
+            return;
+          }
+          extractedCodes = Array.isArray(excelResult) ? excelResult : (excelResult?.flatCodes || []);
         } else if (fileName.endsWith('.json')) {
           const text = await file.text();
           const parsed = JSON.parse(text);
@@ -8762,12 +8935,37 @@
       return fullText.match(/\b\d{5,7}\b/g) || [];
     }
 
+    function mapSheetNameToActivityTier(sheetName) {
+      const s = String(sheetName || '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+      if (!s) return null;
+      if (s.includes('diamond')) {
+        if (s.includes('upgrade') || s.includes('up')) return 'DIAMOND UPGRADE';
+        return 'DIAMOND';
+      }
+      if (s.includes('gold')) {
+        if (s.includes('downgrade') || s.includes('down')) return 'GOLD DOWNGRADE';
+        if (s.includes('upgrade') || s.includes('up')) return 'GOLD UPGRADE';
+        return 'GOLD';
+      }
+      if (s.includes('silver')) {
+        if (s.includes('downgrade') || s.includes('down')) return 'SILVER DOWNGRADE';
+        if (s.includes('upgrade') || s.includes('up')) return 'SILVER UPGRADE';
+        return 'SILVER';
+      }
+      if (s === 'out' || s.includes('out of planogram') || s.startsWith('out ')) {
+        return 'OUT';
+      }
+      return null;
+    }
+
     async function extractCodesFromExcel(file) {
       const data = await file.arrayBuffer();
       const workbook = XLSX.read(data, { type: 'array' });
       const codes = [];
+      const buckets = [];
 
       workbook.SheetNames.forEach(sheetName => {
+        const sheetCodes = [];
         const worksheet = workbook.Sheets[sheetName];
         const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
         if (!rows || rows.length === 0) return;
@@ -8873,6 +9071,7 @@
 
           if (rawCode && /^\d{4,8}$/.test(rawCode)) {
             codes.push(rawCode);
+            sheetCodes.push(rawCode);
 
             const inferred = inferBrandAndCategory(rawDesc);
             const finalBrand = rawBrand || inferred.Brand || "GENERIC";
@@ -8900,8 +9099,16 @@
             window.uploadedProductsMap.set(rawCode, uploadedItem);
           }
         }
+        if (sheetCodes.length > 0) {
+          const matchedTier = mapSheetNameToActivityTier(sheetName);
+          buckets.push({ sheetName, tierKey: matchedTier, codes: sheetCodes });
+        }
       });
 
+      const hasMatchedTier = buckets.some(b => b.tierKey !== null);
+      if (hasMatchedTier) {
+        return { isMultiSheetRouted: true, buckets, flatCodes: codes };
+      }
       return codes;
     }
 
@@ -9316,8 +9523,17 @@
           displayCurrent = 'OUT OF PLANOGRAM';
         }
 
+        const tierCnt = (window.tierCodesStore && window.tierCodesStore[current]) ? window.tierCodesStore[current].length : 0;
+        let pillBg = 'linear-gradient(135deg, #0284c7, #2563eb)';
+        let tierIcon = '💎';
+        if (current.includes('GOLD')) { pillBg = 'linear-gradient(135deg, #d97706, #f59e0b)'; tierIcon = '🥇'; }
+        else if (current.includes('SILVER')) { pillBg = 'linear-gradient(135deg, #475569, #64748b)'; tierIcon = '🥈'; }
+        else if (current.includes('OUT')) { pillBg = 'linear-gradient(135deg, #dc2626, #b91c1c)'; tierIcon = '🚪'; }
+        if (current.includes('UPGRADE')) tierIcon = '⬆️';
+        else if (current.includes('DOWNGRADE')) tierIcon = '⬇️';
+
         if (statusText) {
-          statusText.innerHTML = `Active Tier: <strong style="color: #fbbf24;">${displayCurrent}</strong> (Auto-syncs, filters, and prints codes for this tier)`;
+          statusText.innerHTML = `المحدد حالياً (Active): <span class="active-tier-pill-badge" style="background:${pillBg};">${tierIcon} ${displayCurrent} (${tierCnt} صنف)</span>`;
         }
       } else {
         if (statusText) {
