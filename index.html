@@ -7881,7 +7881,7 @@
 
     window.repairedImages = window.repairedImages || {};
     try {
-      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache');
+      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache_v2');
       if (cachedRepaired) {
         const parsed = JSON.parse(cachedRepaired);
         for (const k in parsed) {
@@ -7902,7 +7902,7 @@
             validOnly[k] = val;
           }
         }
-        localStorage.setItem('se7en_repaired_images_cache', JSON.stringify(validOnly));
+        localStorage.setItem('se7en_repaired_images_cache_v2', JSON.stringify(validOnly));
       } catch (e) {}
     }
 
@@ -8007,15 +8007,29 @@
       if (coreAR && coreAR.length >= 2) queries.push(coreAR);
       if (brand && brand.toLowerCase() !== coreEN && brand.toUpperCase() !== 'SHOT') queries.push(brand);
 
-      // Map common English words (flavors/variants) to Arabic equivalents for accurate Se7en scoring
+      // Map common English words (flavors/variants/brands/forms) to Arabic equivalents for STRICT matching
       const enToArHints = {
         lime: 'ليمون', lemon: 'ليمون', rumman: 'رمان', pomegranate: 'رمان',
         passion: 'باشن', peach: 'خوخ', hibiscus: 'كركديه', grapefruit: 'جريب',
         berry: 'توت', berries: 'توت', strawberry: 'فراولة', orange: 'برتقال',
-        mango: 'مانجو', mint: 'نعناع', variety: 'متنوع', hydrate: 'هيدرايت'
+        mango: 'مانجو', mint: 'نعناع', variety: 'متنوع', hydrate: 'هيدرايت',
+        dawaa: 'الدواء', ronose: 'رونوز', propolis: 'بروبوليس', hyaluronic: 'هيالورونيك',
+        isotonic: 'ايزوتونيك', hypertonic: 'هايبرتونيك', breath: 'نفس', spray: 'بخاخ',
+        nasal: 'انف', ns: 'بخاخ', cream: 'كريم', ointment: 'مرهم', mometasone: 'موميتازون'
       };
       const extraArHints = [];
       enWords.forEach(w => { if (enToArHints[w]) extraArHints.push(enToArHints[w]); });
+
+      // Detect product dosage form to prevent matching creams to nasal sprays (e.g. Elica-M cream vs Mometasone NS)
+      const isNasalOrSpray = /\b(ns|nasal|spray)\b|بخاخ|انف/i.test(nameEN + ' ' + nameAR);
+      const isCreamOrOint = /\b(cream|crm|ointment|lotion)\b|كريم|مرهم|لوشن/i.test(nameEN + ' ' + nameAR);
+
+      // Specific distinguishing variant words (if present in product name, candidate MUST also have them or their Arabic equivalent!)
+      const variantKeywords = ['hyaluronic', 'propolis', 'isotonic', 'hypertonic', 'breath', 'lime', 'rumman', 'passion', 'peach', 'hibiscus', 'grapefruit', 'variety'];
+      const requiredVariants = variantKeywords.filter(vk => enWords.includes(vk));
+
+      // Specific brand enforcement (e.g. DAWAA HEALTH must NOT match Elica-M)
+      const isDawaaBrand = normBrand.includes('dawaa') || normEN.includes('dawaa');
 
       const targetTokens = new Set([...arWords, ...enWords, ...extraArHints, ...(normBrand ? normBrand.split(' ') : [])]);
       const seenQueries = new Set();
@@ -8030,11 +8044,31 @@
           const img = r.imageUrl || r.image || r.img;
           if (!img || !String(img).startsWith('http')) return false;
           if (/ff37d21d0101191f634b577c2388228c/i.test(img) || /acc.*cosmetic|distributor.*logo/i.test(img)) return false;
+
           const candTitle = normalizeSearchTextSe7en(r.title || r.name || '');
           const candBrand = normalizeSearchTextSe7en(r.brand || '');
+          const candAll = candTitle + ' ' + candBrand;
+
+          // 1. Strict dosage-form check (never match cream to nasal spray or vice-versa)
+          if (isNasalOrSpray && (/كريم|مرهم|\bcream\b|\bointment\b/.test(candAll))) return false;
+          if (isCreamOrOint && (/بخاخ|انف|\bspray\b|\bnasal\b/.test(candAll))) return false;
+
+          // 2. Strict brand check for Dawaa Health / Own Brand
+          if (isDawaaBrand && !candAll.includes('الدواء') && !candAll.includes('dawaa')) return false;
+
+          // 3. Strict variant keyword check (e.g., RONOSE HYALURONIC must NOT match RONOSE PROPOLIS)
+          for (const rv of requiredVariants) {
+            const arRv = enToArHints[rv] || '';
+            if (!candAll.includes(rv) && (!arRv || !candAll.includes(arRv))) {
+              return false;
+            }
+          }
+
+          // 4. Core trade word check
           if (coreEN && coreEN.length >= 3) {
-            const enMatch = candTitle.includes(coreEN) || candBrand.includes(coreEN) || candTitle.includes('oneshot') || candBrand.includes('oneshot') || candTitle.includes('ون شوت') || candBrand.includes('ون شوت');
-            const arMatch = coreAR && (candTitle.includes(coreAR) || candBrand.includes(coreAR));
+            const arCore = enToArHints[coreEN] || coreAR || '';
+            const enMatch = candAll.includes(coreEN) || candAll.includes('oneshot') || candAll.includes('ون شوت');
+            const arMatch = arCore && candAll.includes(arCore);
             if (!enMatch && !arMatch) return false;
           }
           return true;
@@ -8055,7 +8089,8 @@
           return { score, cand };
         }).sort((a, b) => b.score - a.score);
 
-        if (scored[0] && scored[0].score >= 20) {
+        // Require high confidence (>= 50) so wrong products are NEVER attached
+        if (scored[0] && scored[0].score >= 50) {
           return formatProductImageUrl(scored[0].cand.imageUrl || scored[0].cand.image || scored[0].cand.img);
         }
       }
@@ -8157,17 +8192,7 @@
         }
       } catch (se7Err) {}
 
-      // 4. Fallback: Sibling product image from master DB (only for long specific brand names)
-      const siblingImg = (brandName && brandName.trim().length >= 5) ? formatProductImageUrl(findSiblingBrandImage(brandName, cleanCode)) : null;
-      if (siblingImg) {
-        window.repairedImages[cleanCode] = siblingImg;
-        persistRepairedImagesCache();
-        if (imgElement) {
-          imgElement.src = siblingImg;
-          imgElement.style.opacity = '1';
-        }
-        return;
-      }
+      // No exact match found on OCC / Worker / Se7en — keep clean Brand SVG placeholder instead of guessing a wrong sibling image!
 
       window.repairedImages[cleanCode] = 'FAILED';
     }
