@@ -8001,6 +8001,7 @@
         queries.push(twoWord);
         queries.push(joined);
         if (twoWord === 'one shot') queries.push('onshot');
+        if (allEnTokens[0] === 'cg') queries.push('California Greens ' + allEnTokens[1]);
       }
       if (allArTokens.length >= 2) queries.push(allArTokens.slice(0, 2).join(' '));
       if (coreEN && coreEN.length >= 3 && !['one', 'new', 'pro', 'for', 'the'].includes(coreEN)) queries.push(coreEN);
