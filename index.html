@@ -7811,6 +7811,227 @@
       };
     }
 
+    // =========================================================================
+    // 🌐 IMAGE URL FORMATTER (Arabic Path Encoding + Anti-403) & SE7EN SERVER ENGINE
+    // =========================================================================
+    function formatProductImageUrl(url) {
+      if (!url) return '';
+      let clean = String(url)
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+        .replace(/^["']|["']$/g, '')
+        .trim();
+      if (!clean || /^no\s*image$/i.test(clean) || clean === '1' || clean === 'null' || clean === 'undefined' || clean === 'false') return '';
+      if (clean.startsWith('data:')) return clean;
+
+      // 1. Convert www.al-dawaa.com/medias to stgprevapi to avoid 403 Forbidden
+      clean = clean.replace(/^https?:\/\/www\.al-dawaa\.com\/medias\//i, 'https://stgprevapi.al-dawaa.com/medias/');
+      clean = clean.replace(/^https?:\/\/www\.al-dawaa\.com\/media\//i, 'https://stgprevapi.al-dawaa.com/media/');
+
+      // 2. Fix encoded query delimiters
+      clean = clean.replace(/%3[Ff]/g, '?').replace(/%26/g, '&');
+
+      if (clean.startsWith('//')) {
+        clean = 'https:' + clean;
+      } else if (clean.startsWith('/medias/') || clean.startsWith('/media/') || clean.startsWith('/')) {
+        clean = 'https://stgprevapi.al-dawaa.com' + (clean.startsWith('/') ? clean : '/' + clean);
+      } else if (clean.startsWith('medias/') || clean.startsWith('media/')) {
+        clean = 'https://stgprevapi.al-dawaa.com/' + clean;
+      } else if (!/^https?:\/\//i.test(clean)) {
+        if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(clean)) {
+          clean = 'https://' + clean;
+        } else if (clean.includes('/')) {
+          clean = 'https://stgprevapi.al-dawaa.com/medias/' + clean.replace(/^\/+/, '');
+        } else {
+          return '';
+        }
+      }
+
+      // 3. Encode Arabic characters & spaces in URL path without breaking query string
+      try {
+        const qIdx = clean.indexOf('?');
+        let pathPart = qIdx !== -1 ? clean.slice(0, qIdx) : clean;
+        const queryPart = qIdx !== -1 ? clean.slice(qIdx) : '';
+        try {
+          pathPart = decodeURI(pathPart);
+        } catch (e1) {
+          pathPart = decodeURI(pathPart.replace(/%(?![0-9a-fA-F]{2})/g, '%25'));
+        }
+        clean = encodeURI(pathPart) + queryPart;
+      } catch (e2) {}
+
+      return clean;
+    }
+
+    const SE7EN_GATEWAY_URLS = [
+      "/api/se7en",
+      "https://monosystem.vercel.app/api/se7en",
+      "https://api.se-7en.com/api/v1/customer/search"
+    ];
+
+    window.repairedImages = window.repairedImages || {};
+    try {
+      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache');
+      if (cachedRepaired) {
+        const parsed = JSON.parse(cachedRepaired);
+        for (const k in parsed) {
+          const u = parsed[k];
+          if (u && u !== 'FAILED' && typeof u === 'string' && u.startsWith('http')) {
+            window.repairedImages[k] = formatProductImageUrl(u) || u;
+          }
+        }
+      }
+    } catch (e) {}
+
+    function persistRepairedImagesCache() {
+      try {
+        const validOnly = {};
+        for (const k in window.repairedImages) {
+          const val = window.repairedImages[k];
+          if (val && typeof val === 'string' && val.startsWith('http') && val !== 'FAILED') {
+            validOnly[k] = val;
+          }
+        }
+        localStorage.setItem('se7en_repaired_images_cache', JSON.stringify(validOnly));
+      } catch (e) {}
+    }
+
+    function normalizeSearchTextSe7en(str) {
+      if (!str) return '';
+      return String(str)
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[إأآا]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/[ىي]/g, 'ي')
+        .replace(/([0-9]+)/g, ' $1 ')
+        .replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    async function querySe7enSearchApi(query) {
+      if (!query || !query.trim()) return [];
+      const qStr = encodeURIComponent(query.trim());
+      for (const baseUrl of SE7EN_GATEWAY_URLS) {
+        try {
+          const res = await fetch(`${baseUrl}?q=${qStr}&page=1&pageSize=20`, {
+            headers: { "Accept": "application/json" }
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && Array.isArray(json.data) && json.data.length > 0) {
+              return json.data;
+            }
+          }
+        } catch (err) {}
+      }
+      return [];
+    }
+
+    async function findImageOnSe7en(code, productInfo = {}) {
+      const cleanCode = String(code || '').trim();
+      if (!cleanCode) return null;
+
+      let p = { ...(productInfo || {}) };
+      if (!p["Arabic Name"] && !p["Item Description"]) {
+        const dbProd = typeof resolveProductRecord === 'function' ? resolveProductRecord(cleanCode) : null;
+        if (dbProd) p = { ...dbProd, ...p };
+      }
+
+      const nameAR = String(p["Arabic Name"] || p["أسم المنتج"] || '').trim();
+      const nameEN = String(p["Item Description"] || '').trim();
+      let brand = String(p.Brand || '').trim();
+
+      const DISTRIBUTOR_STOPWORDS = new Set(['ACC', 'PV', 'MED', 'MOH', 'GOV', 'TENDER', 'LOCAL', 'GENERIC']);
+      if (DISTRIBUTOR_STOPWORDS.has(brand.toUpperCase())) {
+        const firstEn = nameEN.replace(/^\s*\([^)]*\)\s*/i, '').split(/\s+/)[0];
+        brand = (firstEn && firstEn.length >= 2 && !/^\d+$/.test(firstEn)) ? firstEn : '';
+      }
+
+      // 1. Try GTINs first
+      let gtins = Array.isArray(p.GTIN) ? p.GTIN : (p.Barcode ? [p.Barcode] : []);
+      for (const g of gtins) {
+        const cleanG = String(g || '').trim().replace(/\D/g, '');
+        if (cleanG.length >= 8) {
+          const gResults = await querySe7enSearchApi(cleanG);
+          const withImg = gResults.filter(r => (r.imageUrl || r.image) && String(r.imageUrl || r.image).startsWith('http'));
+          if (withImg.length > 0) {
+            return formatProductImageUrl(withImg[0].imageUrl || withImg[0].image);
+          }
+        }
+      }
+
+      // 2. Smart token search
+      const normAR = normalizeSearchTextSe7en(nameAR);
+      const normEN = normalizeSearchTextSe7en(nameEN);
+      const normBrand = normalizeSearchTextSe7en(brand);
+
+      const stopWords = new Set([
+        'tab', 'tabs', 'tablet', 'tablets', 'cap', 'caps', 'capsule', 'capsules', 'softgel',
+        'syrup', 'susp', 'suspension', 'cream', 'crm', 'ointment', 'gel', 'lotion', 'spray', 'drops',
+        'sachet', 'sachets', 'amp', 'mg', 'g', 'gm', 'ml', 'pcs', 'pack', 'box', 'strip',
+        'moh', 'gov', 'tender', 'sample', 'free', 'promo', 'offer',
+        'قرص', 'اقراص', 'كبسولة', 'كبسولات', 'حبة', 'شراب', 'كريم', 'مرهم', 'جل', 'لوشن', 'بخاخ', 'نقط', 'كيس', 'مجم', 'جم', 'مل'
+      ]);
+
+      const enWords = normEN.split(' ').filter(w => w.length > 1);
+      const arWords = normAR.split(' ').filter(w => w.length > 1);
+      const allEnTokens = enWords.filter(w => !stopWords.has(w) && !/^\d+$/.test(w) && !/^\d+[a-z]+$/i.test(w));
+      const allArTokens = arWords.filter(w => !stopWords.has(w) && !/^\d+$/.test(w));
+
+      const coreEN = allEnTokens[0] || (normBrand || '');
+      const coreAR = allArTokens[0] || '';
+      const queries = [];
+      if (coreEN && coreEN.length >= 2) queries.push(coreEN);
+      if (coreAR && coreAR.length >= 2) queries.push(coreAR);
+      if (allEnTokens.length >= 2) queries.push(allEnTokens.slice(0, 2).join(' '));
+      if (allArTokens.length >= 2) queries.push(allArTokens.slice(0, 2).join(' '));
+      if (brand && brand.toLowerCase() !== coreEN) queries.push(brand);
+
+      const targetTokens = new Set([...arWords, ...enWords, ...(normBrand ? normBrand.split(' ') : [])]);
+      const seenQueries = new Set();
+
+      for (const q of queries) {
+        const qClean = q.trim();
+        if (!qClean || seenQueries.has(qClean)) continue;
+        seenQueries.add(qClean);
+
+        const results = await querySe7enSearchApi(qClean);
+        const valid = results.filter(r => {
+          const img = r.imageUrl || r.image || r.img;
+          if (!img || !String(img).startsWith('http')) return false;
+          if (/ff37d21d0101191f634b577c2388228c/i.test(img) || /acc.*cosmetic|distributor.*logo/i.test(img)) return false;
+          const candTitle = normalizeSearchTextSe7en(r.title || r.name || '');
+          const candBrand = normalizeSearchTextSe7en(r.brand || '');
+          if (coreEN && coreEN.length >= 3) {
+            const enMatch = candTitle.includes(coreEN) || candBrand.includes(coreEN);
+            const arMatch = coreAR && (candTitle.includes(coreAR) || candBrand.includes(coreAR));
+            if (!enMatch && !arMatch) return false;
+          }
+          return true;
+        });
+        if (!valid.length) continue;
+
+        const scored = valid.map(cand => {
+          const candTitle = normalizeSearchTextSe7en(cand.title || cand.name || '');
+          const candBrand = normalizeSearchTextSe7en(cand.brand || '');
+          const candTokens = new Set([...candTitle.split(' '), ...candBrand.split(' ')]);
+          let score = 0;
+          if (normBrand && (candTitle.includes(normBrand) || candBrand.includes(normBrand))) score += 35;
+          for (const tok of targetTokens) {
+            if (!stopWords.has(tok) && candTokens.has(tok)) score += /^\d+$/.test(tok) ? 15 : 25;
+          }
+          if (candTitle.includes(normalizeSearchTextSe7en(qClean))) score += 30;
+          return { score, cand };
+        }).sort((a, b) => b.score - a.score);
+
+        if (scored[0] && scored[0].score >= 20) {
+          return formatProductImageUrl(scored[0].cand.imageUrl || scored[0].cand.image || scored[0].cand.img);
+        }
+      }
+      return null;
+    }
+
     function handleProductImageError(code, imgElement, brand) {
       const cleanCode = String(code || '').trim();
       const brandName = brand || 'GENERIC';
@@ -7835,34 +8056,14 @@
         }
       }
 
-      // 1. Cloudflare worker from offersgit
-      try {
-        const cfUrl = `https://online.meralmohamed121022.workers.dev/api/product?code=${encodeURIComponent(cleanCode)}&t=${Date.now()}`;
-        const res = await fetch(cfUrl);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.image_url && data.image_url.startsWith('http')) {
-            window.repairedImages[cleanCode] = data.image_url;
-            if (imgElement) {
-              imgElement.src = data.image_url;
-              imgElement.style.opacity = '1';
-            }
-            updateProductDetailsFromWorker(cleanCode, data);
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn(`[Worker Error for ${cleanCode}]:`, err.message);
-      }
-
-      // 2. Direct Al-Dawaa OCC Staging API
+      // 1. Direct Al-Dawaa OCC Staging API (fastest, official)
       try {
         const occUrl = `https://stgprevapi.al-dawaa.com/occ/v2/aldawaa/products/${encodeURIComponent(cleanCode)}`;
         const res = await fetch(occUrl);
         if (res.ok) {
           const data = await res.json();
           const images = data.images || [];
-          const formats = ['superZoom', 'zoom', 'product', 'thumbnail'];
+          const formats = ['product', 'zoom', 'superZoom', 'thumbnail'];
           let foundUrl = null;
           for (const format of formats) {
             const imgObj = images.find(img => img.format === format && img.imageType === 'PRIMARY');
@@ -7875,24 +8076,62 @@
             }
           }
           if (foundUrl) {
-            const fullUrl = foundUrl.startsWith('http') ? foundUrl : `https://stgprevapi.al-dawaa.com${foundUrl}`;
-            window.repairedImages[cleanCode] = fullUrl;
+            const safeUrl = formatProductImageUrl(foundUrl);
+            if (safeUrl) {
+              window.repairedImages[cleanCode] = safeUrl;
+              persistRepairedImagesCache();
+              if (imgElement) {
+                imgElement.src = safeUrl;
+                imgElement.style.opacity = '1';
+              }
+              updateProductDetailsFromWorker(cleanCode, { image_url: safeUrl, name: data.name });
+              return;
+            }
+          }
+        }
+      } catch (err) {}
+
+      // 2. Cloudflare Worker Live API
+      try {
+        const cfUrl = `https://online.meralmohamed121022.workers.dev/api/product?code=${encodeURIComponent(cleanCode)}&t=${Date.now()}`;
+        const res = await fetch(cfUrl);
+        if (res.ok) {
+          const data = await res.json();
+          const safeWorkerUrl = formatProductImageUrl(data && data.image_url);
+          if (safeWorkerUrl) {
+            window.repairedImages[cleanCode] = safeWorkerUrl;
+            persistRepairedImagesCache();
             if (imgElement) {
-              imgElement.src = fullUrl;
+              imgElement.src = safeWorkerUrl;
               imgElement.style.opacity = '1';
             }
-            updateProductDetailsFromWorker(cleanCode, { image_url: fullUrl, name: data.name });
+            updateProductDetailsFromWorker(cleanCode, { ...data, image_url: safeWorkerUrl });
             return;
           }
         }
-      } catch (err) {
-        console.warn(`[OCC API Error for ${cleanCode}]:`, err.message);
-      }
+      } catch (err) {}
 
-      // 3. Fallback: Sibling product image from master DB
-      const siblingImg = findSiblingBrandImage(brandName, cleanCode);
+      // 3. Se7en Server Smart Image Engine (Arabic/English trade-word + GTIN + brand matching)
+      try {
+        const prodInfo = typeof resolveProductRecord === 'function' ? resolveProductRecord(cleanCode) : {};
+        const se7enUrl = await findImageOnSe7en(cleanCode, { Brand: brandName, ...(prodInfo || {}) });
+        if (se7enUrl) {
+          window.repairedImages[cleanCode] = se7enUrl;
+          persistRepairedImagesCache();
+          if (imgElement) {
+            imgElement.src = se7enUrl;
+            imgElement.style.opacity = '1';
+          }
+          updateProductDetailsFromWorker(cleanCode, { image_url: se7enUrl });
+          return;
+        }
+      } catch (se7Err) {}
+
+      // 4. Fallback: Sibling product image from master DB
+      const siblingImg = formatProductImageUrl(findSiblingBrandImage(brandName, cleanCode));
       if (siblingImg) {
         window.repairedImages[cleanCode] = siblingImg;
+        persistRepairedImagesCache();
         if (imgElement) {
           imgElement.src = siblingImg;
           imgElement.style.opacity = '1';
@@ -8342,10 +8581,10 @@
     }
 
     function renderSingleProductCardHTML(p, forcedTier = null) {
-      let imgSrc = p.image_url;
-      if (!imgSrc || imgSrc === 'No Image' || imgSrc === '1') {
+      let imgSrc = formatProductImageUrl(p.image_url);
+      if (!imgSrc) {
         if (window.repairedImages && window.repairedImages[p.Code] && window.repairedImages[p.Code] !== 'FAILED') {
-          imgSrc = window.repairedImages[p.Code];
+          imgSrc = formatProductImageUrl(window.repairedImages[p.Code]) || window.repairedImages[p.Code];
         } else if (window.repairedImages && window.repairedImages[p.Code] === 'FAILED') {
           imgSrc = getBrandPlaceholderSVG(p.Brand);
         } else if (/^\d{5,7}$/.test(p.Code)) {
