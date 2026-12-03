@@ -7881,7 +7881,7 @@
 
     window.repairedImages = window.repairedImages || {};
     try {
-      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache_v3');
+      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache_v4');
       if (cachedRepaired) {
         const parsed = JSON.parse(cachedRepaired);
         for (const k in parsed) {
@@ -7902,7 +7902,7 @@
             validOnly[k] = val;
           }
         }
-        localStorage.setItem('se7en_repaired_images_cache_v3', JSON.stringify(validOnly));
+        localStorage.setItem('se7en_repaired_images_cache_v4', JSON.stringify(validOnly));
       } catch (e) {}
     }
 
@@ -7981,6 +7981,7 @@
         'tab', 'tabs', 'tablet', 'tablets', 'cap', 'caps', 'capsule', 'capsules', 'softgel',
         'syrup', 'susp', 'suspension', 'cream', 'crm', 'ointment', 'gel', 'lotion', 'spray', 'drops',
         'sachet', 'sachets', 'amp', 'mg', 'g', 'gm', 'ml', 'pcs', 'pack', 'box', 'strip',
+        'shot', 'shots', 'water', 'liquid', 'drink', 'vial', 'vials', 'gum', 'gummy', 'gummies', 'odf', 'film', 'films',
         'moh', 'gov', 'tender', 'sample', 'free', 'promo', 'offer',
         'قرص', 'اقراص', 'كبسولة', 'كبسولات', 'حبة', 'شراب', 'كريم', 'مرهم', 'جل', 'لوشن', 'بخاخ', 'نقط', 'كيس', 'مجم', 'جم', 'مل'
       ]);
@@ -8030,6 +8031,12 @@
       const isCreamOrOint = /\b(cream|crm|ointment|lotion)\b|كريم|مرهم|لوشن/i.test(nameEN + ' ' + nameAR);
       const isPantsOrDiaper = /\b(pants|diaper|diapers|brief|briefs)\b|حفاض|كلوت/i.test(nameEN + ' ' + nameAR);
       const isMaskProduct = /\b(mask|masks)\b|كمام/i.test(nameEN + ' ' + nameAR);
+      const isSolidOral = /\b(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|odf|film|films)\b|قرص|اقراص|كبسول/i.test(nameEN + ' ' + nameAR);
+      const isLiquidOrShot = /\b(shot|shots|syrup|syp|liquid|water|drink|vial|vials)\b|شراب|سائل|شوت|مياه/i.test(nameEN + ' ' + nameAR);
+
+      // Specific infant formula / stage / short variant tokens that MUST match whole-word
+      const formulaVariants = ['ar', 'h8', 'ha', 'lf', 's1', 's2', 's3', 's4'];
+      const requiredFormula = formulaVariants.filter(fv => enWords.includes(fv));
 
       // Specific distinguishing variant/ingredient keywords
       const variantKeywords = [
@@ -8041,9 +8048,9 @@
 
       const isDawaaBrand = normBrand.includes('dawaa') || normEN.includes('dawaa');
       const brandTokenSet = new Set(normBrand ? normBrand.split(' ').filter(Boolean) : []);
-      const genericNoiseWords = new Set(['for', 'with', 'and', 'the', 'plus', 'deep', 'daily', 'her', 'women', 'womens', 'adult', 'small', 'xxl', 'new']);
+      const genericNoiseWords = new Set(['for', 'with', 'and', 'the', 'plus', 'deep', 'daily', 'her', 'women', 'womens', 'adult', 'small', 'xxl', 'new', 'milk', 'goat']);
 
-      // Distinguishing non-brand product tokens (at least ONE must match in candidate!)
+      // Distinguishing non-brand product tokens (whole-word match required!)
       const distinguishingTokens = allEnTokens.filter(t => !brandTokenSet.has(t) && !genericNoiseWords.has(t) && t.length >= 3);
 
       const targetTokens = new Set([...arWords, ...enWords, ...extraArHints, ...brandTokenSet]);
@@ -8069,6 +8076,18 @@
           if (isNasalOrSpray && (/كريم|مرهم|\bcream\b|\bointment\b/.test(candAll))) return false;
           if (isCreamOrOint && (/بخاخ|انف|\bspray\b|\bnasal\b/.test(candAll))) return false;
           if (isPantsOrDiaper && !isMaskProduct && (/كمام|\bmask\b|\bmasks\b/.test(candAll))) return false;
+          if (isSolidOral && (/\b(shot|shots|water|liquid|syrup|drink)\b|75\s*ml|شراب|سائل|شوت|مياه/i.test(candAll))) return false;
+          if (isLiquidOrShot && (/\b(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|gummy|gummies)\b|قرص|اقراص|كبسول/i.test(candAll))) return false;
+
+          // 1b. Strict infant formula / stage check (e.g. AR vs S3, H8 vs S1)
+          for (const rf of requiredFormula) {
+            if (/^s([1-4])$/.test(rf)) {
+              const stageNum = rf[1];
+              if (!candWordSet.has(rf) && !candWordSet.has(stageNum) && !candAll.includes('stage ' + stageNum)) return false;
+            } else {
+              if (!candWordSet.has(rf)) return false;
+            }
+          }
 
           // 2. Strict brand check for Dawaa Health / Own Brand
           if (isDawaaBrand && !candAll.includes('الدواء') && !candAll.includes('dawaa')) return false;
@@ -8076,7 +8095,7 @@
           // 3. Strict variant/ingredient keyword check
           for (const rv of requiredVariants) {
             const arRv = enToArHints[rv] || '';
-            if (!candAll.includes(rv) && (!arRv || !candAll.includes(arRv))) {
+            if (!candWordSet.has(rv) && (!arRv || !candAll.includes(arRv))) {
               return false;
             }
           }
@@ -8089,13 +8108,14 @@
             if (!enMatch && !arMatch) return false;
           }
 
-          // 5. Must match at least ONE distinguishing non-brand product word (prevents matching Vitamin B to Probiotics!)
+          // 5. Whole-word distinguishing product token check (prevents 'mela' matching 'melatonin', or 'night-max' matching 'ginger lemon'!)
           if (distinguishingTokens.length > 0) {
-            const anyDistinguishingMatch = distinguishingTokens.some(dt => {
+            const matchedDist = distinguishingTokens.filter(dt => {
               const arDt = enToArHints[dt] || '';
-              return candAll.includes(dt) || (arDt && candAll.includes(arDt));
+              return candWordSet.has(dt) || (arDt && candAll.includes(arDt));
             });
-            if (!anyDistinguishingMatch) return false;
+            const minRequired = distinguishingTokens.length >= 2 ? 2 : 1;
+            if (matchedDist.length < minRequired) return false;
           }
 
           return true;
@@ -8138,13 +8158,27 @@
       autoRepairProductImage(cleanCode, imgElement, brandName);
     }
 
+    function applySafeRepairedImage(imgElement, url, cleanCode, brandName) {
+      if (!imgElement) return;
+      imgElement.onerror = function() {
+        this.onerror = null;
+        this.src = getBrandPlaceholderSVG(brandName || 'GENERIC');
+        if (window.repairedImages && cleanCode) {
+          delete window.repairedImages[cleanCode];
+          persistRepairedImagesCache();
+        }
+      };
+      imgElement.src = url;
+      imgElement.style.opacity = '1';
+    }
+
     async function autoRepairProductImage(cleanCode, imgElement, brandName) {
       if (!cleanCode) return;
 
       if (window.repairedImages && window.repairedImages[cleanCode]) {
         const cached = window.repairedImages[cleanCode];
         if (cached !== 'FAILED' && cached.startsWith('http')) {
-          if (imgElement && imgElement.src !== cached) imgElement.src = cached;
+          if (imgElement && imgElement.src !== cached) applySafeRepairedImage(imgElement, cached, cleanCode, brandName);
           return;
         }
       }
@@ -8173,10 +8207,7 @@
             if (safeUrl) {
               window.repairedImages[cleanCode] = safeUrl;
               persistRepairedImagesCache();
-              if (imgElement) {
-                imgElement.src = safeUrl;
-                imgElement.style.opacity = '1';
-              }
+              applySafeRepairedImage(imgElement, safeUrl, cleanCode, brandName);
               updateProductDetailsFromWorker(cleanCode, { image_url: safeUrl, name: data.name });
               return;
             }
@@ -8194,10 +8225,7 @@
           if (safeWorkerUrl) {
             window.repairedImages[cleanCode] = safeWorkerUrl;
             persistRepairedImagesCache();
-            if (imgElement) {
-              imgElement.src = safeWorkerUrl;
-              imgElement.style.opacity = '1';
-            }
+            applySafeRepairedImage(imgElement, safeWorkerUrl, cleanCode, brandName);
             updateProductDetailsFromWorker(cleanCode, { ...data, image_url: safeWorkerUrl });
             return;
           }
@@ -8211,10 +8239,7 @@
         if (se7enUrl) {
           window.repairedImages[cleanCode] = se7enUrl;
           persistRepairedImagesCache();
-          if (imgElement) {
-            imgElement.src = se7enUrl;
-            imgElement.style.opacity = '1';
-          }
+          applySafeRepairedImage(imgElement, se7enUrl, cleanCode, brandName);
           updateProductDetailsFromWorker(cleanCode, { image_url: se7enUrl });
           return;
         }
