@@ -7881,7 +7881,7 @@
 
     window.repairedImages = window.repairedImages || {};
     try {
-      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache_v2');
+      const cachedRepaired = localStorage.getItem('se7en_repaired_images_cache_v3');
       if (cachedRepaired) {
         const parsed = JSON.parse(cachedRepaired);
         for (const k in parsed) {
@@ -7902,7 +7902,7 @@
             validOnly[k] = val;
           }
         }
-        localStorage.setItem('se7en_repaired_images_cache_v2', JSON.stringify(validOnly));
+        localStorage.setItem('se7en_repaired_images_cache_v3', JSON.stringify(validOnly));
       } catch (e) {}
     }
 
@@ -8007,7 +8007,7 @@
       if (coreAR && coreAR.length >= 2) queries.push(coreAR);
       if (brand && brand.toLowerCase() !== coreEN && brand.toUpperCase() !== 'SHOT') queries.push(brand);
 
-      // Map common English words (flavors/variants/brands/forms) to Arabic equivalents for STRICT matching
+      // Map English product/variant/brand keywords to Arabic equivalents for STRICT matching
       const enToArHints = {
         lime: 'ليمون', lemon: 'ليمون', rumman: 'رمان', pomegranate: 'رمان',
         passion: 'باشن', peach: 'خوخ', hibiscus: 'كركديه', grapefruit: 'جريب',
@@ -8015,23 +8015,37 @@
         mango: 'مانجو', mint: 'نعناع', variety: 'متنوع', hydrate: 'هيدرايت',
         dawaa: 'الدواء', ronose: 'رونوز', propolis: 'بروبوليس', hyaluronic: 'هيالورونيك',
         isotonic: 'ايزوتونيك', hypertonic: 'هايبرتونيك', breath: 'نفس', spray: 'بخاخ',
-        nasal: 'انف', ns: 'بخاخ', cream: 'كريم', ointment: 'مرهم', mometasone: 'موميتازون'
+        nasal: 'انف', ns: 'بخاخ', cream: 'كريم', ointment: 'مرهم', mometasone: 'موميتازون',
+        hollaid: 'هولايد', adult: 'كبار', pants: 'حفاضات', small: 'صغير',
+        nutrili: 'نوتريلي', probiotics: 'بروبيوتيك', melatonin: 'ميلاتونين',
+        sleep: 'نوم', acv: 'خل التفاح', metabolism: 'ايض', women: 'نساء', her: 'نساء',
+        comb: 'مشط', lice: 'قمل', licoo: 'ليكو', vitamin: 'فيتامين', b: 'ب'
       };
       const extraArHints = [];
       enWords.forEach(w => { if (enToArHints[w]) extraArHints.push(enToArHints[w]); });
 
-      // Detect product dosage form to prevent matching creams to nasal sprays (e.g. Elica-M cream vs Mometasone NS)
+      // Detect product dosage form / category conflicts
       const isNasalOrSpray = /\b(ns|nasal|spray)\b|بخاخ|انف/i.test(nameEN + ' ' + nameAR);
       const isCreamOrOint = /\b(cream|crm|ointment|lotion)\b|كريم|مرهم|لوشن/i.test(nameEN + ' ' + nameAR);
+      const isPantsOrDiaper = /\b(pants|diaper|diapers|brief|briefs)\b|حفاض|كلوت/i.test(nameEN + ' ' + nameAR);
+      const isMaskProduct = /\b(mask|masks)\b|كمام/i.test(nameEN + ' ' + nameAR);
 
-      // Specific distinguishing variant words (if present in product name, candidate MUST also have them or their Arabic equivalent!)
-      const variantKeywords = ['hyaluronic', 'propolis', 'isotonic', 'hypertonic', 'breath', 'lime', 'rumman', 'passion', 'peach', 'hibiscus', 'grapefruit', 'variety'];
+      // Specific distinguishing variant/ingredient keywords
+      const variantKeywords = [
+        'hyaluronic', 'propolis', 'isotonic', 'hypertonic', 'breath',
+        'lime', 'rumman', 'passion', 'peach', 'hibiscus', 'grapefruit', 'variety',
+        'probiotics', 'melatonin', 'acv', 'metabolism', 'pants', 'comb', 'magnifier'
+      ];
       const requiredVariants = variantKeywords.filter(vk => enWords.includes(vk));
 
-      // Specific brand enforcement (e.g. DAWAA HEALTH must NOT match Elica-M)
       const isDawaaBrand = normBrand.includes('dawaa') || normEN.includes('dawaa');
+      const brandTokenSet = new Set(normBrand ? normBrand.split(' ').filter(Boolean) : []);
+      const genericNoiseWords = new Set(['for', 'with', 'and', 'the', 'plus', 'deep', 'daily', 'her', 'women', 'womens', 'adult', 'small', 'xxl', 'new']);
 
-      const targetTokens = new Set([...arWords, ...enWords, ...extraArHints, ...(normBrand ? normBrand.split(' ') : [])]);
+      // Distinguishing non-brand product tokens (at least ONE must match in candidate!)
+      const distinguishingTokens = allEnTokens.filter(t => !brandTokenSet.has(t) && !genericNoiseWords.has(t) && t.length >= 3);
+
+      const targetTokens = new Set([...arWords, ...enWords, ...extraArHints, ...brandTokenSet]);
       const seenQueries = new Set();
 
       for (const q of queries) {
@@ -8048,15 +8062,17 @@
           const candTitle = normalizeSearchTextSe7en(r.title || r.name || '');
           const candBrand = normalizeSearchTextSe7en(r.brand || '');
           const candAll = candTitle + ' ' + candBrand;
+          const candWordSet = new Set(candAll.split(' ').filter(Boolean));
 
-          // 1. Strict dosage-form check (never match cream to nasal spray or vice-versa)
+          // 1. Strict dosage-form & category conflict checks
           if (isNasalOrSpray && (/كريم|مرهم|\bcream\b|\bointment\b/.test(candAll))) return false;
           if (isCreamOrOint && (/بخاخ|انف|\bspray\b|\bnasal\b/.test(candAll))) return false;
+          if (isPantsOrDiaper && !isMaskProduct && (/كمام|\bmask\b|\bmasks\b/.test(candAll))) return false;
 
           // 2. Strict brand check for Dawaa Health / Own Brand
           if (isDawaaBrand && !candAll.includes('الدواء') && !candAll.includes('dawaa')) return false;
 
-          // 3. Strict variant keyword check (e.g., RONOSE HYALURONIC must NOT match RONOSE PROPOLIS)
+          // 3. Strict variant/ingredient keyword check
           for (const rv of requiredVariants) {
             const arRv = enToArHints[rv] || '';
             if (!candAll.includes(rv) && (!arRv || !candAll.includes(arRv))) {
@@ -8064,13 +8080,23 @@
             }
           }
 
-          // 4. Core trade word check
+          // 4. Whole-word core trade/brand word check (e.g. 'nutrili' must NOT match 'nutri' in Declare!)
           if (coreEN && coreEN.length >= 3) {
             const arCore = enToArHints[coreEN] || coreAR || '';
-            const enMatch = candAll.includes(coreEN) || candAll.includes('oneshot') || candAll.includes('ون شوت');
+            const enMatch = candWordSet.has(coreEN) || candAll.includes('oneshot') || candAll.includes('ون شوت');
             const arMatch = arCore && candAll.includes(arCore);
             if (!enMatch && !arMatch) return false;
           }
+
+          // 5. Must match at least ONE distinguishing non-brand product word (prevents matching Vitamin B to Probiotics!)
+          if (distinguishingTokens.length > 0) {
+            const anyDistinguishingMatch = distinguishingTokens.some(dt => {
+              const arDt = enToArHints[dt] || '';
+              return candAll.includes(dt) || (arDt && candAll.includes(arDt));
+            });
+            if (!anyDistinguishingMatch) return false;
+          }
+
           return true;
         });
         if (!valid.length) continue;
@@ -8080,17 +8106,18 @@
           const candBrand = normalizeSearchTextSe7en(cand.brand || '');
           const candTokens = new Set([...candTitle.split(' '), ...candBrand.split(' ')]);
           let score = 0;
-          if (normBrand && normBrand !== 'shot' && (candTitle.includes(normBrand) || candBrand.includes(normBrand))) score += 35;
-          if (candBrand.includes('oneshot') || candTitle.includes('ون شوت')) score += 40;
+          if (normBrand && normBrand !== 'shot' && (candTokens.has(normBrand) || candBrand.includes(normBrand))) score += 30;
+          if (candBrand.includes('oneshot') || candTitle.includes('ون شوت')) score += 35;
           for (const tok of targetTokens) {
-            if (!stopWords.has(tok) && (candTokens.has(tok) || candTitle.includes(tok))) score += /^\d+$/.test(tok) ? 15 : 25;
+            if (!stopWords.has(tok) && !brandTokenSet.has(tok) && (candTokens.has(tok) || candTitle.includes(tok))) {
+              score += /^\d+$/.test(tok) ? 15 : 25;
+            }
           }
-          if (candTitle.includes(normalizeSearchTextSe7en(qClean))) score += 30;
           return { score, cand };
         }).sort((a, b) => b.score - a.score);
 
-        // Require high confidence (>= 50) so wrong products are NEVER attached
-        if (scored[0] && scored[0].score >= 50) {
+        // Require brand + distinguishing product keyword score >= 55
+        if (scored[0] && scored[0].score >= 55) {
           return formatProductImageUrl(scored[0].cand.imageUrl || scored[0].cand.image || scored[0].cand.img);
         }
       }
