@@ -8190,6 +8190,8 @@
               const bInfo = inferBrandAndCategory(data.name);
               brandEl.innerText = bInfo.Brand || 'PRODUCT';
             }
+            const missingPrompt = card.querySelector('.card-missing-prompt');
+            if (missingPrompt) missingPrompt.style.display = 'none';
           }
         }
       });
@@ -8580,7 +8582,27 @@
       `;
     }
 
+    window._enrichedWorkerCodes = window._enrichedWorkerCodes || new Set();
+    async function enrichMissingProductFromWorker(code) {
+      const clean = String(code || '').trim();
+      if (!clean || window._enrichedWorkerCodes.has(clean)) return;
+      window._enrichedWorkerCodes.add(clean);
+      try {
+        const res = await fetch(`https://online.meralmohamed121022.workers.dev/api/product?code=${encodeURIComponent(clean)}&t=${Date.now()}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && (data.name || data.image_url)) {
+            updateProductDetailsFromWorker(clean, data);
+            saveUploadedProductsMeta();
+          }
+        }
+      } catch (e) {}
+    }
+
     function renderSingleProductCardHTML(p, forcedTier = null) {
+      if (p && p.Code && (!p["Item Description"] || String(p["Item Description"]).startsWith("Item #"))) {
+        setTimeout(() => enrichMissingProductFromWorker(p.Code), 50);
+      }
       let imgSrc = formatProductImageUrl(p.image_url);
       if (!imgSrc) {
         if (window.repairedImages && window.repairedImages[p.Code] && window.repairedImages[p.Code] !== 'FAILED') {
@@ -9665,7 +9687,37 @@
     };
 
     // Load persisted tier data from localStorage
+    const UPLOADED_META_STORAGE_KEY = 'aldawaa_uploaded_products_meta_v1';
+
+    function saveUploadedProductsMeta() {
+      try {
+        if (!window.uploadedProductsMap) return;
+        const obj = {};
+        window.uploadedProductsMap.forEach((v, k) => {
+          if (v && v["Item Description"] && !String(v["Item Description"]).startsWith("Item #")) {
+            obj[k] = v;
+          }
+        });
+        localStorage.setItem(UPLOADED_META_STORAGE_KEY, JSON.stringify(obj));
+      } catch (e) {}
+    }
+
+    function loadUploadedProductsMeta() {
+      try {
+        const raw = localStorage.getItem(UPLOADED_META_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        window.uploadedProductsMap = window.uploadedProductsMap || new Map();
+        for (const k in parsed) {
+          if (parsed[k] && !window.uploadedProductsMap.has(k)) {
+            window.uploadedProductsMap.set(k, parsed[k]);
+          }
+        }
+      } catch (e) {}
+    }
+
     function loadPlanogramTierStore() {
+      loadUploadedProductsMeta();
       try {
         const saved = localStorage.getItem('aldawaa_planogram_tiers_store_v2');
         if (saved) {
@@ -9682,6 +9734,7 @@
     }
 
     function savePlanogramTierStore() {
+      saveUploadedProductsMeta();
       try {
         localStorage.setItem('aldawaa_planogram_tiers_store_v2', JSON.stringify(window.tierDataStore));
       } catch (err) {
