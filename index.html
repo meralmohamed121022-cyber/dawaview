@@ -6581,6 +6581,235 @@
     .filter-inner-box {
       padding: 14px 16px !important;
     }
+
+    /* ============================================================ */
+    /* ☀️ LIGHT MODE THEME (WHITE + DEEP NAVY #00235B + ORANGE #F97316) */
+    /* ============================================================ */
+    :root {
+      --bg-dark: #f8fafc !important;
+      --card-dark: #ffffff !important;
+      --primary: #f97316 !important;
+      --primary-hover: #ea580c !important;
+      --accent: #00235b !important;
+      --text-main: #0f172a !important;
+      --text-muted: #475569 !important;
+      --border-color: #cbd5e1 !important;
+    }
+
+    html, body {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+      color: #0f172a !important;
+    }
+
+    .top-action-bar {
+      background: #ffffff !important;
+      border-bottom: 3px solid #f97316 !important;
+      box-shadow: 0 4px 18px rgba(0, 35, 91, 0.08) !important;
+    }
+    .brand-logo-badge {
+      background: linear-gradient(135deg, #00235B 0%, #0a3d8f 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 12px rgba(0, 35, 91, 0.25) !important;
+    }
+    .brand-names h1 { color: #00235B !important; }
+    .brand-names span { color: #f97316 !important; font-weight: 700 !important; }
+
+    .stat-badge {
+      background: #f8fafc !important;
+      border: 1px solid #cbd5e1 !important;
+      color: #00235B !important;
+    }
+    .stat-badge .val { color: #f97316 !important; }
+    .stat-badge .lbl { color: #475569 !important; }
+
+    .input-glass-card,
+    .planogram-tiers-panel,
+    .filter-toolbar-card,
+    .filter-inner-box,
+    .magazine-display-area,
+    .empty-state-box {
+      background: #ffffff !important;
+      border: 1px solid #cbd5e1 !important;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06) !important;
+      color: #0f172a !important;
+    }
+    .empty-state-box h3 { color: #00235B !important; }
+    .empty-state-box p { color: #475569 !important; }
+
+    .tiers-title { color: #00235B !important; }
+    .tiers-subtitle { color: #475569 !important; }
+
+    .tier-card {
+      background: #ffffff !important;
+      border: 1.5px solid #cbd5e1 !important;
+      color: #0f172a !important;
+      box-shadow: 0 3px 10px rgba(0, 35, 91, 0.05) !important;
+    }
+    .tier-card-name { color: #00235B !important; }
+    .tier-card.active-parent-card {
+      border-color: #f97316 !important;
+      background: #fff7ed !important;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.25), 0 8px 20px rgba(249, 115, 22, 0.15) !important;
+    }
+    .tier-card.active-parent-card .tier-card-header {
+      background: linear-gradient(135deg, #00235B, #0a3d8f) !important;
+    }
+    .tier-card.active-parent-card .tier-card-name {
+      color: #ffffff !important;
+    }
+
+    .btn-tier-action {
+      background: #f8fafc !important;
+      color: #00235B !important;
+      border: 1.5px solid #cbd5e1 !important;
+      font-weight: 700 !important;
+    }
+    .btn-tier-action:hover {
+      border-color: #f97316 !important;
+      background: #fff7ed !important;
+    }
+    .btn-tier-action.active,
+    .btn-tier-action.active-subtier {
+      background: linear-gradient(135deg, #f97316, #ea580c) !important;
+      color: #ffffff !important;
+      border-color: #ea580c !important;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.25) !important;
+    }
+
+    .tier-active-status-bar {
+      background: #f8fafc !important;
+      border: 1px solid #cbd5e1 !important;
+      color: #00235B !important;
+    }
+    #tierStatusText, #tierStatusText strong { color: #00235B !important; }
+
+    /* Unified Navy + Orange Button System & Unmistakable Active States */
+    .btn-update-master,
+    .btn-fast-print,
+    .btn-tier-print-all,
+    .btn-apply-codes {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+      color: #ffffff !important;
+      border: 1.5px solid #ea580c !important;
+      box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28) !important;
+      font-weight: 800 !important;
+    }
+    .btn-update-master:hover,
+    .btn-fast-print:hover,
+    .btn-tier-print-all:hover,
+    .btn-apply-codes:hover {
+      background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%) !important;
+      transform: translateY(-1px);
+    }
+
+    .btn-tier-show-all,
+    .btn-scanner-toggle,
+    .btn-export-missing,
+    .btn-manage-custom,
+    .btn-toggle-drawer,
+    .btn-tier-mode-switch,
+    .tab-btn,
+    .btn-brand-view-toggle,
+    .btn-quick-ownbrand {
+      background: #ffffff !important;
+      color: #00235B !important;
+      border: 1.5px solid #cbd5e1 !important;
+      font-weight: 700 !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+    }
+    .btn-tier-show-all:hover,
+    .btn-scanner-toggle:hover,
+    .btn-export-missing:hover,
+    .btn-manage-custom:hover,
+    .btn-toggle-drawer:hover,
+    .btn-tier-mode-switch:hover,
+    .tab-btn:hover,
+    .btn-brand-view-toggle:hover,
+    .btn-quick-ownbrand:hover {
+      border-color: #00235B !important;
+      background: #f1f5f9 !important;
+      color: #00235B !important;
+    }
+
+    /* Active State = Deep Navy Fill + Orange Ring + White Text */
+    .btn-tier-show-all.active,
+    .btn-tier-mode-switch.active,
+    .tab-btn.active,
+    .btn-quick-ownbrand.active {
+      background: linear-gradient(135deg, #00235B 0%, #0a3d8f 100%) !important;
+      color: #ffffff !important;
+      border-color: #f97316 !important;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.28), 0 4px 12px rgba(0, 35, 91, 0.25) !important;
+    }
+    .btn-brand-view-toggle.active {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+      color: #ffffff !important;
+      border-color: #00235B !important;
+      box-shadow: 0 0 0 3px rgba(0, 35, 91, 0.22), 0 4px 14px rgba(249, 115, 22, 0.35) !important;
+    }
+
+    .btn-clear-tier,
+    .btn-clear-items,
+    .btn-reset-codes {
+      background: #fff1f2 !important;
+      color: #be123c !important;
+      border: 1.5px solid #fecdd3 !important;
+      font-weight: 700 !important;
+    }
+    .btn-clear-tier:hover,
+    .btn-clear-items:hover,
+    .btn-reset-codes:hover {
+      background: #ffe4e6 !important;
+      border-color: #f43f5e !important;
+    }
+
+    .drop-zone {
+      background: #f8fafc !important;
+      border: 2px dashed #94a3b8 !important;
+      color: #00235B !important;
+    }
+    .drop-zone:hover {
+      border-color: #f97316 !important;
+      background: #fff7ed !important;
+    }
+    .drop-title { color: #00235B !important; }
+    .drop-subtitle { color: #475569 !important; }
+    .manual-textarea {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 1.5px solid #cbd5e1 !important;
+    }
+
+    .db-status-bar {
+      background: #f8fafc !important;
+      border: 1px solid #e2e8f0 !important;
+      color: #00235B !important;
+    }
+    .filter-top-actions-bar {
+      border-bottom: 1px solid #e2e8f0 !important;
+    }
+    .filter-search-input {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      border: 1.5px solid #cbd5e1 !important;
+    }
+    .filter-search-input:focus {
+      border-color: #f97316 !important;
+      background: #ffffff !important;
+    }
+    .multiselect-label { color: #00235B !important; font-weight: 700 !important; }
+    .multiselect-trigger {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 1.5px solid #cbd5e1 !important;
+    }
+    .multiselect-dropdown {
+      background: #ffffff !important;
+      border: 1.5px solid #00235B !important;
+      color: #0f172a !important;
+      box-shadow: 0 12px 28px rgba(0, 35, 91, 0.16) !important;
+    }
+    .dropdown-options-list label { color: #0f172a !important; }
   </style>
 </head>
 
@@ -7120,7 +7349,7 @@
     window.masterBarcodeMap = new Map();
     window.accumulatedProductCodes = new Set();
     window.displayMode = 'all'; // 'all' (Master DB) or 'uploaded'
-    window.renderLimit = 150;
+    window.renderLimit = 48;
     window.isOwnBrandToggleActive = false;
     window.uploadedProductsMap = new Map();
     window.customLocalProductsMap = new Map();
@@ -8407,6 +8636,28 @@
       }
     }
 
+    window._repairQueue = window._repairQueue || [];
+    window._activeRepairs = 0;
+
+    function enqueueImageRepair(cleanCode, imgElement, brandName) {
+      if (window.displayMode === 'all') return; // Fast browsing in Master DB without flooding network
+      window._repairQueue.push({ cleanCode, imgElement, brandName });
+      drainImageRepairQueue();
+    }
+
+    function drainImageRepairQueue() {
+      while (window._activeRepairs < 6 && window._repairQueue.length > 0) {
+        const job = window._repairQueue.shift();
+        if (!job || !job.imgElement || !document.body.contains(job.imgElement)) continue;
+        window._activeRepairs++;
+        autoRepairProductImage(job.cleanCode, job.imgElement, job.brandName)
+          .finally(() => {
+            window._activeRepairs = Math.max(0, window._activeRepairs - 1);
+            drainImageRepairQueue();
+          });
+      }
+    }
+
     function handleProductImageError(code, imgElement, brand) {
       const cleanCode = String(code || '').trim();
       const brandName = brand || 'GENERIC';
@@ -8416,7 +8667,7 @@
       if (imgElement.dataset.repaired === "true") return;
       imgElement.dataset.repaired = "true";
 
-      autoRepairProductImage(cleanCode, imgElement, brandName);
+      enqueueImageRepair(cleanCode, imgElement, brandName);
     }
 
     function applySafeRepairedImage(imgElement, url, cleanCode, brandName) {
@@ -8805,7 +9056,7 @@
     // ============================================================
     function setSourceMode(mode) {
       window.displayMode = mode;
-      window.renderLimit = 150;
+      window.renderLimit = 48;
 
       const btnM = document.getElementById('btnModeMaster');
       const btnU = document.getElementById('btnModeUploaded');
@@ -8866,12 +9117,12 @@
       const btn = document.getElementById('btnQuickOwnBrand');
       if (btn) btn.classList.remove('active');
 
-      window.renderLimit = 150;
+      window.renderLimit = 48;
       applyActiveFilters();
     }
 
     function loadMoreCatalogItems() {
-      window.renderLimit += 150;
+      window.renderLimit += 48;
       refreshCatalogDisplay(false);
     }
 
@@ -8890,7 +9141,7 @@
     // 5️⃣ FILTER & DISPLAY REFRESH ENGINE
     // ============================================================
     function applyActiveFilters() {
-      window.renderLimit = 150;
+      window.renderLimit = 48;
       refreshCatalogDisplay(true); // true = sync dynamic checklists
     }
 
@@ -9081,7 +9332,7 @@
                  data-brand="${escapeAttr(p.Brand || 'GENERIC')}"
                  alt="${p.Code}"
                  onerror="handleProductImageError('${p.Code}', this, '${escapeAttr(p.Brand || 'GENERIC')}')"
-                 loading="eager" decoding="async" />
+                 loading="${window.isPrintingAll ? 'eager' : 'lazy'}" decoding="async" />
             <div class="zoom-hover-hint">🔍 Zoom</div>
 
             <!-- Quick In-Card Direct Upload / Link Overlay -->
