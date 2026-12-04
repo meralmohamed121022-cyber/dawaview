@@ -6485,6 +6485,102 @@
         gap: 8px !important;
       }
     }
+
+    /* ✨ CLEAN UI & BRAND CARDS MODE STYLES */
+    .input-drawer-body {
+      transition: all 0.25s ease;
+    }
+    .input-drawer-body.is-collapsed {
+      display: none !important;
+    }
+    .btn-toggle-drawer {
+      background: rgba(59, 130, 246, 0.14);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 8.5pt;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn-toggle-drawer:hover {
+      background: rgba(59, 130, 246, 0.24);
+      color: #fff;
+    }
+    .btn-brand-view-toggle {
+      background: rgba(139, 92, 246, 0.15);
+      color: #c4b5fd;
+      border: 1.5px solid rgba(139, 92, 246, 0.4);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 9pt;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn-brand-view-toggle:hover {
+      background: rgba(139, 92, 246, 0.28);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .btn-brand-view-toggle.active {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      color: #fff;
+      border-color: #a78bfa;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.45);
+    }
+    .prod-img-box.is-brand-logo {
+      background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%) !important;
+      padding: 18px !important;
+    }
+    .prod-img-box.is-brand-logo img {
+      max-width: 72% !important;
+      max-height: 72% !important;
+      object-fit: contain !important;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      background: #fff;
+      padding: 10px;
+    }
+    .brand-card-showcase {
+      cursor: pointer;
+      border: 1.5px solid rgba(124, 58, 237, 0.2) !important;
+    }
+    .brand-card-count-pill {
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: #fff;
+      font-size: 7.5pt;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+    }
+    .brand-card-codes-pill {
+      margin-top: 5px;
+      font-size: 7pt;
+      color: #475569;
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 4px 7px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .filter-top-actions-bar {
+      gap: 8px !important;
+      padding-bottom: 12px !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 12px !important;
+    }
+    .filter-inner-box {
+      padding: 14px 16px !important;
+    }
   </style>
 </head>
 
@@ -6536,6 +6632,10 @@
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-toggle-drawer" id="btnToggleInputDrawer" onclick="toggleInputDrawer()" title="إظهار أو إخفاء صندوق رفع الملفات وإدخال الأكواد">
+              <span>📥</span>
+              <span id="btnToggleInputDrawerText">إخفاء الإدخال</span>
+            </button>
             <button type="button" class="btn-tier-print-all" onclick="printAllActivities()" title="Print all populated activity tiers in sequential order">
               🖨️ Print All Activities
             </button>
@@ -6644,6 +6744,7 @@
         </div>
       </div>
 
+      <div class="input-drawer-body" id="inputDrawerBody">
       <div class="input-tabs-header">
         <button class="tab-btn active" onclick="switchInputTab('file')" id="tabBtnFile">
           <span>📁</span> Upload File (PDF / Excel / CSV / JSON / Text)
@@ -6674,6 +6775,7 @@
           </button>
         </div>
       </div>
+      </div>
 
       <!-- Database Loading Status -->
       <div class="db-status-bar">
@@ -6682,9 +6784,6 @@
           <div class="progress-fill" id="dbProgressFill"></div>
         </div>
         <span id="dbPercentLabel">0%</span>
-        <button type="button" class="btn-update-master" id="btnUpdateMasterBar" onclick="forceUpdateMasterDatabase()" style="padding: 4px 10px; font-size: 7.5pt;">
-          🔄 Update Master
-        </button>
       </div>
     </div>
   </section>
@@ -6702,6 +6801,11 @@
             <span class="cssart-printer-body"></span>
           </span>
           <span>Fast Print (A4)</span>
+        </button>
+
+        <button type="button" class="btn-brand-view-toggle" id="btnBrandCardsMode" onclick="toggleBrandCardsMode()" title="عرض وطباعة كروت البراندات مكان الأكواد السداسية (حسب الفئة والـ Tier)">
+          <span>🏷️</span>
+          <span>كروت البراند (Brand View)</span>
         </button>
 
         <button type="button" class="btn-scanner-toggle" onclick="openCameraScannerModal()" title="Open Barcode / GS1 Camera Scanner">
@@ -7722,8 +7826,103 @@
     }
 
     // ============================================================
-    // 🎨 INTELLIGENT BRAND SVG & WORKER IMAGE REPAIR SYSTEM
+    // 🎨 INTELLIGENT BRAND LOGO ENGINE, BRAND SVG & WORKER IMAGE REPAIR SYSTEM
     // ============================================================
+    const BRAND_DOMAIN_MAP = {
+      'AL-DAWAA': 'al-dawaa.com', 'ALDAWAA': 'al-dawaa.com', 'DAWAA HEALTH': 'al-dawaa.com', 'DAWA-AID': 'al-dawaa.com', 'PV-DAWAA HEALTH': 'al-dawaa.com',
+      'TOMMEE TIPEE': 'tommeetippee.com', 'TOMMEE TIPPEE': 'tommeetippee.com',
+      'APPLIED NUTRITION': 'appliednutrition.uk', 'APP NUTRI': 'appliednutrition.uk',
+      'RELIFE': 'relife.ie',
+      'PAMPERS': 'pampers.com', 'PAMPERS-PR': 'pampers.com',
+      'MOMCOZY': 'momcozy.com',
+      'EVA PHARMA': 'evapharma.com', 'LIMITLESS': 'limitlessnaturals.com',
+      'RONZAVIT': 'ronzac.com', 'VITA-RONZ': 'ronzac.com', 'C-RONZ': 'ronzac.com', 'EFFE-RONZ': 'ronzac.com', 'RONZAC': 'ronzac.com', 'RON-GUM': 'ronzac.com',
+      'KERASTASE': 'kerastase.com', 'KÉRASTASE': 'kerastase.com',
+      'VITASSENTIALS': 'vitassentials.com',
+      'DUCRAY': 'ducray.com',
+      'AVENT': 'philips.com', 'PHILIPS AVENT': 'philips.com', 'PHILIPS': 'philips.com',
+      'AVENE': 'eau-thermale-avene.com', 'AVÈNE': 'eau-thermale-avene.com',
+      'VICHY': 'vichy.com',
+      'LA ROCHE-POSAY': 'laroche-posay.com', 'LAROCHE': 'laroche-posay.com',
+      'BIODERMA': 'bioderma.com',
+      'CETAPHIL': 'cetaphil.com',
+      'EUCERIN': 'eucerin.com',
+      'NIVEA': 'nivea.com',
+      'GARNIER': 'garnier.com',
+      'LOREAL': 'lorealparisusa.com', "L'OREAL": 'lorealparisusa.com',
+      'WELLA PRO': 'wella.com', 'WELLA': 'wella.com',
+      'LAPERVA': 'laperva.com',
+      'KANECHOM': 'kanechom.com.br',
+      'AVALON ORGANICS': 'avalonorganics.com',
+      'ANUA': 'anua.us',
+      'GIOVANNI': 'giovannicosmetics.com',
+      'BANANA BOAT': 'bananaboat.com',
+      'BABE': 'laboratoriosbabe.com',
+      'ESTHEDERM': 'esthederm.com',
+      'DERMAGOR': 'dermagor.com',
+      'SUAVINEX': 'suavinex.com',
+      'FARLIN': 'farlin.com',
+      'NUTRAXIN': 'nutraxin.com.tr',
+      'NUTRILI': 'nutrili.co',
+      'ENERGIA': 'ezdanbeauty.com',
+      'BRAZIL PROTEIN': 'sabellecosmetics.com',
+      'DURU': 'duru.com.tr',
+      'NATVITA': 'natvita.sa', 'LEDA': 'natvita.sa',
+      'ARGIVIT': 'argivit.com',
+      'DEPEND': 'depend.com',
+      'CG': 'californiagreens.com', 'CALIFORNIA GREENS': 'californiagreens.com',
+      'PHILIPS-AV': 'philips.com',
+      'MARTIANS': 'walmark.eu',
+      'CENTRUM': 'centrum.com',
+      'SOLGAR': 'solgar.com',
+      'NOW': 'nowfoods.com', 'NOW FOODS': 'nowfoods.com',
+      'NATURE MADE': 'naturemade.com',
+      'SWISSE': 'swisse.com',
+      'ORTHOMOL': 'orthomol.com',
+      'MUSTELA': 'mustela.com',
+      'SEBAMED': 'sebamed.com',
+      'URIAGE': 'uriage.com',
+      'ISISPHARMA': 'isispharma.com',
+      'SVR': 'labo-svr.com',
+      'FILORGA': 'filorga.com',
+      'CAUDALIE': 'caudalie.com',
+      'SHISEIDO': 'shiseido.com',
+      'CLINIQUE': 'clinique.com',
+      'MAYBELLINE': 'maybelline.com',
+      'REVLON': 'revlon.com',
+      'SCHOLL': 'scholl.com',
+      'DUREX': 'durex.com',
+      'SENSODYNE': 'sensodyne.com',
+      'ORAL-B': 'oralb.com',
+      'COLGATE': 'colgate.com',
+      'LISTERINE': 'listerine.com',
+      'JOHNSON': 'johnsonsbaby.com', "JOHNSON'S": 'johnsonsbaby.com',
+      'PANTENE': 'pantene.com',
+      'HEAD & SHOULDERS': 'headandshoulders.com',
+      'DOVE': 'dove.com',
+      'REXONA': 'rexona.com',
+      'VASELINE': 'vaseline.com',
+      'BEPANTHEN': 'bepanthen.com'
+    };
+
+    function getBrandLogoUrl(brandName) {
+      const clean = String(brandName || '').trim().toUpperCase();
+      if (!clean || clean === 'GENERIC' || clean === 'ACC' || clean === 'PV') return null;
+      if (BRAND_DOMAIN_MAP[clean]) {
+        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(BRAND_DOMAIN_MAP[clean])}&sz=128`;
+      }
+      for (const [k, dom] of Object.entries(BRAND_DOMAIN_MAP)) {
+        if (clean.includes(k) || k.includes(clean)) {
+          return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=128`;
+        }
+      }
+      return null;
+    }
+
+    function getChicBrandFallback(brandName) {
+      return getBrandLogoUrl(brandName) || getBrandPlaceholderSVG(brandName);
+    }
+
     function getBrandPlaceholderSVG(brandName) {
       const colors = ['#10b981', '#3b82f6', '#ec4899', '#f59e0b', '#8b5cf6', '#06b6d4', '#ef4444', '#14b8a6', '#0ea5e9', '#6366f1'];
       const name = String(brandName || 'GENERIC').trim();
@@ -7734,7 +7933,7 @@
       const color = colors[Math.abs(hash) % colors.length];
       const shortText = name.substring(0, 14).toUpperCase();
 
-      return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:${color.replace('#', '%23')};stop-opacity:0.18' /%3E%3Cstop offset='100%25' style='stop-color:${color.replace('#', '%23')};stop-opacity:0.06' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='400' height='400' fill='url(%23grad)'/%3E%3Crect x='60' y='70' width='280' height='260' rx='28' fill='white' opacity='0.95' stroke='${color.replace('#', '%23')}' stroke-width='3' stroke-opacity='0.25'/%3E%3Ctext x='200' y='170' font-family='Arial,sans-serif' font-size='36' font-weight='900' fill='${color.replace('#', '%23')}' text-anchor='middle' dominant-baseline='middle'%3E${encodeURIComponent(shortText)}%3C/text%3E%3Ctext x='200' y='225' font-family='Arial,sans-serif' font-size='16' font-weight='700' fill='%2364748b' text-anchor='middle' dominant-baseline='middle'%3EPHARMACEUTICAL%3C/text%3E%3C/svg%3E`;
+      return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:${color.replace('#', '%23')};stop-opacity:0.16' /%3E%3Cstop offset='100%25' style='stop-color:${color.replace('#', '%23')};stop-opacity:0.05' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='400' height='400' fill='url(%23grad)'/%3E%3Crect x='48' y='65' width='304' height='270' rx='32' fill='white' opacity='0.96' stroke='${color.replace('#', '%23')}' stroke-width='3' stroke-opacity='0.28'/%3E%3Ctext x='200' y='185' font-family='Arial,sans-serif' font-size='34' font-weight='900' fill='${color.replace('#', '%23')}' text-anchor='middle' dominant-baseline='middle'%3E${encodeURIComponent(shortText)}%3C/text%3E%3Ctext x='200' y='235' font-family='Arial,sans-serif' font-size='14' font-weight='700' fill='%2364748b' letter-spacing='2' text-anchor='middle' dominant-baseline='middle'%3EOFFICIAL BRAND%3C/text%3E%3C/svg%3E`;
     }
 
     function inferBrandAndCategory(desc) {
@@ -8145,12 +8344,30 @@
       return null;
     }
 
+    function setBrandLogoFallbackOnImg(imgElement, brandName) {
+      if (!imgElement) return;
+      const logoUrl = getBrandLogoUrl(brandName);
+      if (logoUrl) {
+        imgElement.onerror = function() {
+          this.onerror = null;
+          this.src = getBrandPlaceholderSVG(brandName || 'GENERIC');
+          const box = this.closest('.prod-img-box');
+          if (box) box.classList.remove('is-brand-logo');
+        };
+        imgElement.src = logoUrl;
+        const box = imgElement.closest('.prod-img-box');
+        if (box) box.classList.add('is-brand-logo');
+      } else {
+        imgElement.onerror = null;
+        imgElement.src = getBrandPlaceholderSVG(brandName || 'GENERIC');
+      }
+    }
+
     function handleProductImageError(code, imgElement, brand) {
       const cleanCode = String(code || '').trim();
       const brandName = brand || 'GENERIC';
 
-      imgElement.onerror = null;
-      imgElement.src = getBrandPlaceholderSVG(brandName);
+      setBrandLogoFallbackOnImg(imgElement, brandName);
 
       if (imgElement.dataset.repaired === "true") return;
       imgElement.dataset.repaired = "true";
@@ -8160,15 +8377,18 @@
 
     function applySafeRepairedImage(imgElement, url, cleanCode, brandName) {
       if (!imgElement) return;
+      const box = imgElement.closest('.prod-img-box');
+      if (box) box.classList.remove('is-brand-logo');
       imgElement.onerror = function() {
-        this.onerror = null;
-        this.src = getBrandPlaceholderSVG(brandName || 'GENERIC');
+        setBrandLogoFallbackOnImg(this, brandName || 'GENERIC');
         if (window.repairedImages && cleanCode) {
           delete window.repairedImages[cleanCode];
           persistRepairedImagesCache();
         }
       };
       imgElement.src = url;
+      imgElement.style.opacity = '1';
+    }
       imgElement.style.opacity = '1';
     }
 
@@ -8712,15 +8932,20 @@
         setTimeout(() => enrichMissingProductFromWorker(p.Code), 50);
       }
       let imgSrc = formatProductImageUrl(p.image_url);
+      let isUsingBrandLogo = false;
       if (!imgSrc) {
         if (window.repairedImages && window.repairedImages[p.Code] && window.repairedImages[p.Code] !== 'FAILED') {
           imgSrc = formatProductImageUrl(window.repairedImages[p.Code]) || window.repairedImages[p.Code];
         } else if (window.repairedImages && window.repairedImages[p.Code] === 'FAILED') {
-          imgSrc = getBrandPlaceholderSVG(p.Brand);
+          const bLogo = getBrandLogoUrl(p.Brand);
+          if (bLogo) { imgSrc = bLogo; isUsingBrandLogo = true; }
+          else imgSrc = getBrandPlaceholderSVG(p.Brand);
         } else if (/^\d{5,7}$/.test(p.Code)) {
           imgSrc = `https://cdn.aldawaa.com/media/catalog/product/${p.Code[0]}/${p.Code[1]}/${p.Code}.jpg`;
         } else {
-          imgSrc = getBrandPlaceholderSVG(p.Brand);
+          const bLogo = getBrandLogoUrl(p.Brand);
+          if (bLogo) { imgSrc = bLogo; isUsingBrandLogo = true; }
+          else imgSrc = getBrandPlaceholderSVG(p.Brand);
         }
       }
       const isOwnB = isProductOwnBrand(p);
@@ -8801,7 +9026,7 @@
           </div>
 
           <!-- Pure White Seamless Image with Interactive Zoom Lightbox & Quick Direct Upload -->
-          <div class="prod-img-box ${isPlaceholderImg ? 'is-missing' : 'has-image'}" 
+          <div class="prod-img-box ${isPlaceholderImg ? 'is-missing' : 'has-image'} ${isUsingBrandLogo ? 'is-brand-logo' : ''}" 
                id="imgBox-${p.Code}"
                ondragover="handleCardDragOver(event)" 
                ondragleave="handleCardDragLeave(event)" 
@@ -8884,6 +9109,98 @@
       `;
     }
 
+    window.isBrandCardsMode = localStorage.getItem('dawaview_brand_cards_mode') === 'true';
+
+    function toggleInputDrawer() {
+      const body = document.getElementById('inputDrawerBody');
+      const txt = document.getElementById('btnToggleInputDrawerText');
+      if (!body) return;
+      const collapsed = body.classList.toggle('is-collapsed');
+      if (txt) txt.textContent = collapsed ? 'إظهار الإدخال' : 'إخفاء الإدخال';
+    }
+
+    function syncBrandCardsModeUI() {
+      const btn = document.getElementById('btnBrandCardsMode');
+      if (btn) btn.classList.toggle('active', !!window.isBrandCardsMode);
+      const choiceProd = document.getElementById('choiceModeProduct');
+      const choiceBrand = document.getElementById('choiceModeBrand');
+      if (choiceProd) choiceProd.classList.toggle('active', !window.isBrandCardsMode);
+      if (choiceBrand) choiceBrand.classList.toggle('active', !!window.isBrandCardsMode);
+    }
+
+    function setBrandCardsMode(enabled) {
+      window.isBrandCardsMode = !!enabled;
+      try { localStorage.setItem('dawaview_brand_cards_mode', window.isBrandCardsMode ? 'true' : 'false'); } catch (e) {}
+      syncBrandCardsModeUI();
+      refreshCatalogDisplay(false);
+    }
+
+    function toggleBrandCardsMode() {
+      setBrandCardsMode(!window.isBrandCardsMode);
+      showToast(window.isBrandCardsMode ? '🏷️ تم تفعيل عرض كروت البراندات (شامل المعاينة والحفظ)' : '📦 تم الرجوع لعرض كروت الأصناف بالأكواد', 2600);
+    }
+
+    function renderSingleBrandCardHTML(brandGroup, forcedTier = null) {
+      const rep = brandGroup.items[0] || {};
+      const brandName = brandGroup.brand || 'GENERIC';
+      const codes = brandGroup.items.map(x => x.Code);
+      const codesPreview = codes.slice(0, 6).join(', ') + (codes.length > 6 ? ` (+${codes.length - 6})` : '');
+
+      let imgSrc = getBrandLogoUrl(brandName);
+      let isBrandLogo = !!imgSrc;
+      if (!imgSrc) {
+        const firstReal = brandGroup.items.find(it => {
+          const u = formatProductImageUrl(it.image_url) || (window.repairedImages && window.repairedImages[it.Code]);
+          return u && u !== 'FAILED' && !String(u).startsWith('data:image/svg');
+        });
+        if (firstReal) {
+          imgSrc = formatProductImageUrl(firstReal.image_url) || formatProductImageUrl(window.repairedImages[firstReal.Code]);
+        } else {
+          imgSrc = getBrandPlaceholderSVG(brandName);
+        }
+      }
+
+      const pTier = forcedTier || rep.activityTier || (window.productTierMap && window.productTierMap.get(rep.Code)) || (window.selectedActivityTier || "");
+      let tierBadge = '';
+      if (pTier) {
+        const upperTier = String(pTier).trim().toUpperCase();
+        let tierTheme = upperTier.includes('DIAMOND') ? 'diamond' : upperTier.includes('SILVER') ? 'silver' : (upperTier.includes('OUT') || upperTier.includes('PLANOGRAM')) ? 'out' : 'gold';
+        let artClass = upperTier.includes('DOWNGRADE') ? 'cssart-down' : upperTier.includes('UPGRADE') ? 'cssart-up' : (tierTheme === 'out') ? 'cssart-out' : (tierTheme === 'diamond') ? 'cssart-diamond' : 'cssart-all';
+        let displayLabel = (tierTheme === 'out') ? 'OUT OF PLANOGRAM' : (upperTier.includes('UPGRADE') || upperTier.includes('DOWNGRADE')) ? pTier : `${pTier} (NEW)`;
+        tierBadge = `<div class="tier-card-badge tier-badge-${tierTheme}"><span class="cssart-badge ${artClass}"></span><span class="tier-badge-text">${displayLabel}</span></div>`;
+      }
+
+      const mfgLine = rep.Manufacture ? `<div class="item-mfg">🏭 ${rep.Manufacture}</div>` : '';
+      const safeBrandAttr = escapeAttr(brandName);
+
+      return `
+        <div class="magazine-product-card brand-card-showcase" data-brand="${safeBrandAttr}" data-category-a="${escapeAttr((rep['Category Level A'] || '').toUpperCase())}" onclick="filterOrInspectBrandCard('${safeBrandAttr}')">
+          <div class="card-top-badges-header">
+            <div class="card-header-top-row">
+              <span class="code-badge-tag">BRAND CARD</span>
+              <span class="brand-card-count-pill">${codes.length} ${codes.length === 1 ? 'Code' : 'Codes'}</span>
+            </div>
+            ${tierBadge ? `<div class="card-tier-badge-row">${tierBadge}</div>` : ''}
+          </div>
+          <div class="prod-img-box ${isBrandLogo ? 'is-brand-logo' : 'has-image'}">
+            <img src="${imgSrc}" alt="${safeBrandAttr}" loading="eager" decoding="async" onerror="this.onerror=null; this.src=getBrandPlaceholderSVG('${safeBrandAttr}');" />
+          </div>
+          <div class="card-info-body">
+            <div class="brand-name-pill" style="font-size:10.5pt;font-weight:900;">${brandName}</div>
+            <div class="brand-card-codes-pill">Codes: ${codesPreview}</div>
+            ${mfgLine}
+          </div>
+        </div>
+      `;
+    }
+
+    function filterOrInspectBrandCard(brandName) {
+      const searchEl = document.getElementById('liveSearchInput');
+      if (searchEl) searchEl.value = brandName;
+      setBrandCardsMode(false);
+      showToast(`🔍 عرض الأصناف التفصيلية لبراند: ${brandName}`, 2500);
+    }
+
     function renderItemsAsPackedMagazineRows(productsList, forcedTier = null, customSlots = null) {
       if (!productsList || productsList.length === 0) return '';
       const maxSlots = customSlots || window.printColumnsMode || 4;
@@ -8899,14 +9216,29 @@
       const categoryQueues = [];
       let currentQueue = null;
 
-      sorted.forEach(prod => {
-        const catName = prod["Category Level C"] || prod["Category Level D"] || prod["Category Level B"] || "GENERAL PRODUCTS";
-        if (!currentQueue || currentQueue.category !== catName) {
-          currentQueue = { category: catName, items: [] };
-          categoryQueues.push(currentQueue);
+      if (window.isBrandCardsMode) {
+        const catBrandMap = new Map();
+        sorted.forEach(prod => {
+          const catName = prod["Category Level C"] || prod["Category Level D"] || prod["Category Level B"] || "GENERAL PRODUCTS";
+          const bName = (prod.Brand || "GENERIC").trim().toUpperCase();
+          if (!catBrandMap.has(catName)) catBrandMap.set(catName, new Map());
+          const bMap = catBrandMap.get(catName);
+          if (!bMap.has(bName)) bMap.set(bName, { __isBrandGroup: true, brand: bName, items: [] });
+          bMap.get(bName).items.push(prod);
+        });
+        for (const [catName, bMap] of catBrandMap.entries()) {
+          categoryQueues.push({ category: catName, items: Array.from(bMap.values()) });
         }
-        currentQueue.items.push(prod);
-      });
+      } else {
+        sorted.forEach(prod => {
+          const catName = prod["Category Level C"] || prod["Category Level D"] || prod["Category Level B"] || "GENERAL PRODUCTS";
+          if (!currentQueue || currentQueue.category !== catName) {
+            currentQueue = { category: catName, items: [] };
+            categoryQueues.push(currentQueue);
+          }
+          currentQueue.items.push(prod);
+        });
+      }
 
       const packedRows = [];
       let currentRow = [];
@@ -8957,7 +9289,7 @@
           `;
 
           seg.items.forEach(p => {
-            html += renderSingleProductCardHTML(p, forcedTier);
+            html += p.__isBrandGroup ? renderSingleBrandCardHTML(p, forcedTier) : renderSingleProductCardHTML(p, forcedTier);
           });
 
           html += `
@@ -10246,6 +10578,7 @@
       const modal = document.getElementById('customPrintModal');
       if (modal) {
         selectPrintColumns(window.printColumnsMode || 4, false);
+        syncBrandCardsModeUI();
         const currentTheme = window.customPrintBackgroundDataUrl ? (window.printThemeMode || 'custom-bg') : (window.printThemeMode || 'bohemian');
         selectPrintTheme(currentTheme, false);
         setPrintBgScope(window.printBgScope || 'all');
@@ -11791,6 +12124,7 @@
         syncAllTierCodesFromStore();
       });
     }
+    syncBrandCardsModeUI();
     initMasterDatabase();
   });
   </script>
@@ -12121,6 +12455,25 @@
               <div class="choice-text">
                 <div class="choice-title">4 Cards / Row ⭐</div>
                 <div class="choice-sub">Aldawaa Magazine Style</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option 1b: Card Mode (Product Codes vs Brand Cards) -->
+        <div class="print-option-section">
+          <div class="print-option-label"><span>🏷️</span> Card Display Mode (نوع الكروت في المعاينة والحفظ):</div>
+          <div class="print-choice-grid">
+            <div class="print-choice-card active" id="choiceModeProduct" onclick="setBrandCardsMode(false)">
+              <div class="choice-text">
+                <div class="choice-title">📦 Product Codes</div>
+                <div class="choice-sub">كروت الأصناف بالأكواد السداسية</div>
+              </div>
+            </div>
+            <div class="print-choice-card" id="choiceModeBrand" onclick="setBrandCardsMode(true)">
+              <div class="choice-text">
+                <div class="choice-title">🏷️ Brand Cards ⭐</div>
+                <div class="choice-sub">كروت باسم ولوجو البراند مكان الكود السداسي</div>
               </div>
             </div>
           </div>
